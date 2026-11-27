@@ -11,6 +11,7 @@ public enum AnalysisTypeEnum
     CO2,
     Anonymize,
     Passthrough,
+    AcousticMeasurement,
 }
 
 public class Analysis

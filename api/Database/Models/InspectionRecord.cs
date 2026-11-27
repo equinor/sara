@@ -59,6 +59,8 @@ public class InspectionRecord
 
     public List<Analysis> Analyses { get; set; } = [];
 
+    public List<InspectionResult> Results { get; set; } = [];
+
     public Workflow? FindLatestWorkflow(AnalysisTypeEnum analysisType)
     {
         var analysisTypeName = analysisType.ToString();

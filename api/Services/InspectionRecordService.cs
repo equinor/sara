@@ -372,6 +372,7 @@ public class InspectionRecordService(
             query = query.AsNoTracking();
 
         return query
+            .Include(ir => ir.Results)
             .Include(ir => ir.Analyses.Where(a => analysisIds.Contains(a.Id)))
                 .ThenInclude(a => a.Runs)
                     .ThenInclude(r => r.Workflows)

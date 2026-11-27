@@ -28,4 +28,6 @@ public class InspectionRecordDto(
     public DateTime? Timestamp { get; set; } = record.Timestamp;
     public Guid? AnalysisGroupId { get; set; } = record.AnalysisGroupId;
     public string? TimeseriesId { get; set; } = record.TimeseriesId;
+    public List<InspectionResultDto> Results { get; set; } =
+    [.. record.Results.Select(r => new InspectionResultDto(r))];
 }

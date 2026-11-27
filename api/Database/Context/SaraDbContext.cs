@@ -21,6 +21,8 @@ namespace api.Database.Context
 
         public DbSet<AnalysisRunFeedback> AnalysisRunFeedbacks { get; set; } = null!;
 
+        public DbSet<InspectionResult> InspectionResults { get; set; } = null!;
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder
@@ -111,6 +113,39 @@ namespace api.Database.Context
                 .HasConversion<string>();
 
             modelBuilder.Entity<AnalysisRunFeedback>().HasIndex(f => f.AnalysisRunId).IsUnique();
+
+            modelBuilder
+                .Entity<InspectionResult>()
+                .HasOne(r => r.InspectionRecord)
+                .WithMany(ir => ir.Results)
+                .HasForeignKey(r => r.InspectionRecordId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // A result outlives its workflow row: the finding stays, the provenance link is cleared.
+            modelBuilder
+                .Entity<InspectionResult>()
+                .HasOne(r => r.Workflow)
+                .WithMany()
+                .HasForeignKey(r => r.WorkflowId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<InspectionResult>().Property(r => r.Source).HasConversion<string>();
+
+            modelBuilder
+                .Entity<InspectionResult>()
+                .Property(r => r.AnalysisType)
+                .HasConversion<string>();
+
+            modelBuilder.Entity<InspectionResult>().HasIndex(r => r.InspectionRecordId);
+
+            modelBuilder
+                .Entity<InspectionResult>()
+                .HasIndex(r => new { r.AnalysisType, r.Detection });
+
+            modelBuilder
+                .Entity<InspectionResult>()
+                .HasIndex(r => new { r.AnalysisType, r.CreatedAt })
+                .IsDescending(false, true);
         }
     }
 }
