@@ -198,6 +198,61 @@ namespace api.Migrations
                     b.ToTable("InspectionRecords");
                 });
 
+            modelBuilder.Entity("api.Database.Models.InspectionResult", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AnalysisType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<float?>("Confidence")
+                        .HasColumnType("real");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DecimalPlaces")
+                        .HasColumnType("integer");
+
+                    b.Property<bool?>("Detection")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("InspectionRecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Unit")
+                        .HasColumnType("text");
+
+                    b.Property<double?>("Value")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Warning")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("WorkflowId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InspectionRecordId");
+
+                    b.HasIndex("WorkflowId");
+
+                    b.HasIndex("AnalysisType", "CreatedAt")
+                        .IsDescending(false, true);
+
+                    b.HasIndex("AnalysisType", "Detection");
+
+                    b.ToTable("InspectionResults");
+                });
+
             modelBuilder.Entity("api.Database.Models.ReferencePolygonMetadata", b =>
                 {
                     b.Property<Guid>("Id")
@@ -474,6 +529,24 @@ namespace api.Migrations
                     b.Navigation("TargetPosition");
                 });
 
+            modelBuilder.Entity("api.Database.Models.InspectionResult", b =>
+                {
+                    b.HasOne("api.Database.Models.InspectionRecord", "InspectionRecord")
+                        .WithMany("Results")
+                        .HasForeignKey("InspectionRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("api.Database.Models.Workflow", "Workflow")
+                        .WithMany()
+                        .HasForeignKey("WorkflowId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("InspectionRecord");
+
+                    b.Navigation("Workflow");
+                });
+
             modelBuilder.Entity("api.Database.Models.ReferencePolygonMetadata", b =>
                 {
                     b.OwnsOne("api.Database.Models.BlobStorageLocation", "ReferenceImageBlobStorageLocation", b1 =>
@@ -595,6 +668,11 @@ namespace api.Migrations
                     b.Navigation("Feedback");
 
                     b.Navigation("Workflows");
+                });
+
+            modelBuilder.Entity("api.Database.Models.InspectionRecord", b =>
+                {
+                    b.Navigation("Results");
                 });
 #pragma warning restore 612, 618
         }
