@@ -315,6 +315,21 @@ public class InspectionRecordController(
             if (record is null)
                 return NotFound($"Could not find inspection record with id {id}");
 
+            // Records created before results were persisted only have the blob.
+            var stored = record
+                .Results.Where(r =>
+                    r.AnalysisType == AnalysisTypeEnum.InspectionValue && r.Value is not null
+                )
+                .MaxBy(r => r.CreatedAt);
+            if (stored is not null)
+                return Ok(
+                    new InspectionMeasurementDto(
+                        stored.Value!.Value,
+                        stored.Unit ?? "",
+                        stored.DecimalPlaces
+                    )
+                );
+
             if (
                 !string.Equals(
                     Path.GetExtension(record.BlobStorageLocation.BlobName),

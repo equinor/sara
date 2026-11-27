@@ -12,7 +12,7 @@ public record TriggerTimeseriesUploadRequest
     public required string Description { get; init; }
     public required string Unit { get; init; }
     public required string AssetId { get; init; }
-    public float Value { get; init; }
+    public double Value { get; init; }
     public DateTime Timestamp { get; init; }
     public bool Step { get; init; } = true;
     public Dictionary<string, string> Metadata { get; init; } = [];

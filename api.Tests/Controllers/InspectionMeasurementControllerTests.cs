@@ -4,7 +4,9 @@ using System.Net.Http.Json;
 using System.Threading.Tasks;
 using api.Controllers.Models;
 using api.Database.Context;
+using api.Database.Models;
 using Api.Test.Database;
+using Microsoft.EntityFrameworkCore;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -54,6 +56,34 @@ public class InspectionMeasurementControllerTests : IAsyncLifetime
         );
 
         Assert.Equal(new InspectionMeasurementDto(412.5, "ppm", decimalPlaces), measurement);
+    }
+
+    [Fact]
+    public async Task GetMeasurement_PrefersStoredResultOverBlob()
+    {
+        _factory.BlobStorageService.BlobContent = """{"value":"invalid","unit":"ppm"}""";
+        var record = await _context.InspectionRecords.SingleAsync(
+            TestContext.Current.CancellationToken
+        );
+        _context.InspectionResults.Add(
+            new InspectionResult
+            {
+                InspectionRecord = record,
+                Source = ResultSource.Isar,
+                AnalysisType = AnalysisTypeEnum.InspectionValue,
+                Value = 398.25,
+                Unit = "ppm",
+                DecimalPlaces = 2,
+            }
+        );
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var measurement = await _client.GetFromJsonAsync<InspectionMeasurementDto>(
+            _measurementUrl,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(new InspectionMeasurementDto(398.25, "ppm", 2), measurement);
     }
 
     [Fact]

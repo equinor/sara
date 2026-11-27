@@ -36,9 +36,13 @@ public class MqttInspectionValueTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ValueMessage_CreatesInspectionRecord()
+    public async Task ValueMessage_CreatesInspectionRecordWithValueResult()
     {
-        var message = _db.NewIsarInspectionValueMessage();
+        var message = _db.NewIsarInspectionValueMessage(
+            value: 412.5,
+            timestamp: new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc)
+        );
+        message.DecimalPlaces = 1;
         message.RobotPose = new Pose(new Position(1, 2, 3), new Orientation(0, 0, 0.6f, 0.8f));
         message.TargetPosition = new Position(4, 5, 6);
 
@@ -46,9 +50,9 @@ public class MqttInspectionValueTests : IAsyncLifetime
             .Services.GetRequiredService<MqttEventHandler>()
             .ProcessIsarInspectionValue(message);
 
-        var record = await _context.InspectionRecords.SingleAsync(
-            TestContext.Current.CancellationToken
-        );
+        var record = await _context
+            .InspectionRecords.Include(r => r.Results)
+            .SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equivalent(
             new
             {
@@ -59,6 +63,19 @@ public class MqttInspectionValueTests : IAsyncLifetime
                 message.TargetPosition,
             },
             record
+        );
+        var result = Assert.Single(record.Results);
+        Assert.Equivalent(
+            new
+            {
+                Source = ResultSource.Isar,
+                AnalysisType = AnalysisTypeEnum.InspectionValue,
+                message.Value,
+                message.Unit,
+                message.DecimalPlaces,
+                CreatedAt = message.Timestamp,
+            },
+            result
         );
     }
 

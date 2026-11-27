@@ -12,6 +12,7 @@ public enum AnalysisTypeEnum
     Anonymize,
     Passthrough,
     AcousticMeasurement,
+    InspectionValue,
 }
 
 public class Analysis

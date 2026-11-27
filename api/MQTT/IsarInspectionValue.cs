@@ -32,7 +32,7 @@ public class IsarInspectionValueMessage : MqttMessage
     public string InspectionDescription { get; set; }
 
     [JsonPropertyName("value")]
-    public float Value { get; set; }
+    public double Value { get; set; }
 
     [JsonPropertyName("unit")]
     public string Unit { get; set; }

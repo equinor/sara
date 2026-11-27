@@ -271,8 +271,9 @@ public class InspectionRecordService(
     private InspectionRecord NewInspectionValueRecord(
         IsarInspectionValueMessage message,
         string inspectionId
-    ) =>
-        new()
+    )
+    {
+        var inspectionRecord = new InspectionRecord
         {
             InspectionId = inspectionId,
             InstallationCode = Sanitize.SanitizeUserInput(message.InstallationCode),
@@ -296,6 +297,22 @@ public class InspectionRecordService(
                 .Select(type => new Analysis { AnalysisType = type })
                 .ToList(),
         };
+
+        inspectionRecord.Results.Add(
+            new InspectionResult
+            {
+                InspectionRecord = inspectionRecord,
+                Source = ResultSource.Isar,
+                AnalysisType = AnalysisTypeEnum.InspectionValue,
+                CreatedAt = message.Timestamp,
+                Value = message.Value,
+                Unit = message.Unit,
+                DecimalPlaces = message.DecimalPlaces is >= 0 ? message.DecimalPlaces : null,
+            }
+        );
+
+        return inspectionRecord;
+    }
 
     /// <summary>
     /// Resolves the configured default analyses for an inspection record that carries no

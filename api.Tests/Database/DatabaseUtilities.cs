@@ -191,8 +191,9 @@ public class DatabaseUtilities(SaraDbContext context)
         string inspectionType = "CO2Measurement",
         string? blobName = null,
         string inspectionDescription = "CO2 reading",
-        float value = 0,
-        string unit = "ppm"
+        double value = 0,
+        string unit = "ppm",
+        DateTime? timestamp = null
     ) =>
         new()
         {
@@ -214,7 +215,7 @@ public class DatabaseUtilities(SaraDbContext context)
             X = 1.95f,
             Y = 2.5f,
             Z = 3.5f,
-            Timestamp = DateTime.UtcNow,
+            Timestamp = timestamp ?? DateTime.UtcNow,
         };
 
     public IsarAnalysisGroupMessage NewAnalysisGroupMessage(
