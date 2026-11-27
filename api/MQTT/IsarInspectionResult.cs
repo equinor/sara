@@ -116,6 +116,15 @@ public class AcousticMetadataMessage
     [Required]
     public required string Result { get; set; }
 
+    [JsonIgnore]
+    public bool? Detection =>
+        Result.ToUpperInvariant() switch
+        {
+            "RI_ANOMALY" => true,
+            "RI_NORMAL" => false,
+            _ => null,
+        };
+
     [JsonPropertyName("frequency_from")]
     [Required]
     public required double FrequencyFrom { get; set; }

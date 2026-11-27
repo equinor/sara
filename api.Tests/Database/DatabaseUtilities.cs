@@ -245,7 +245,9 @@ public class DatabaseUtilities(SaraDbContext context)
         List<string>? requiredAnalysis = null,
         IsarAnalysisGroupMessage? analysisGroup = null,
         Pose? robotPose = null,
-        Position? targetPosition = null
+        Position? targetPosition = null,
+        AcousticMetadataMessage? acousticMetadata = null,
+        DateTime? timestamp = null
     )
     {
         var dataPath = new InspectionPathMessage
@@ -265,12 +267,26 @@ public class DatabaseUtilities(SaraDbContext context)
             TagId = tagId,
             InspectionType = inspectionType,
             InspectionDescription = inspectionDescription,
-            Timestamp = DateTime.UtcNow,
+            Timestamp = timestamp ?? DateTime.UtcNow,
             RequiredAnalysis = requiredAnalysis,
             AnalysisGroup = analysisGroup,
             RobotPose = robotPose,
             TargetPosition = targetPosition,
             FileType = fileType,
+            AcousticMetadata = acousticMetadata,
         };
     }
+
+    public static AcousticMetadataMessage NewAcousticMetadataMessage(string result) =>
+        new()
+        {
+            SnrValue = 12.5,
+            LeakRate = 0.3,
+            LeakRateUnit = "l/min",
+            SoundPressureLevelAtSourceDb = 55.0,
+            DistanceToSource = 2.0,
+            Result = result,
+            FrequencyFrom = 20000,
+            FrequencyTo = 40000,
+        };
 }

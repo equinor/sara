@@ -237,7 +237,35 @@ public class InspectionRecordService(
             AnalysisGroupId = analysisGroup?.Id,
         };
 
+        if (message.AcousticMetadata is { } acoustic)
+            inspectionRecord.Results.Add(
+                NewAcousticResult(inspectionRecord, acoustic, message.Timestamp)
+            );
+
         return await Create(inspectionRecord);
+    }
+
+    private InspectionResult NewAcousticResult(
+        InspectionRecord inspectionRecord,
+        AcousticMetadataMessage acoustic,
+        DateTime measuredAt
+    )
+    {
+        if (acoustic.Detection is null)
+            logger.LogWarning(
+                "Unknown acoustic result {Result} for InspectionId {InspectionId}; storing result without detection",
+                Sanitize.SanitizeUserInput(acoustic.Result),
+                inspectionRecord.InspectionId
+            );
+
+        return new InspectionResult
+        {
+            InspectionRecord = inspectionRecord,
+            Source = ResultSource.Isar,
+            AnalysisType = AnalysisTypeEnum.AcousticMeasurement,
+            CreatedAt = measuredAt,
+            Detection = acoustic.Detection,
+        };
     }
 
     private InspectionRecord NewInspectionValueRecord(
@@ -566,13 +594,14 @@ public class InspectionRecordService(
             [
                 .. parameters.AnalysisTypes.Select((a) => a.ToString()),
             ];
+            var analysisTypes = parameters.AnalysisTypes;
             var analysisIds = access
                 .Filter(context.Analyses, AccessLevel.Observer)
                 .Select(a => a.Id);
             query = query.Where(ir =>
                 ir.Analyses.Any(a =>
                     analysisIds.Contains(a.Id) && analysisTypeStrings.Contains(a.AnalysisType)
-                )
+                ) || ir.Results.Any(r => analysisTypes.Contains(r.AnalysisType))
             );
         }
 
@@ -613,13 +642,14 @@ public class InspectionRecordService(
             [
                 .. parameters.AnalysisTypes.Select((a) => a.ToString()),
             ];
+            var analysisTypes = parameters.AnalysisTypes;
             var analysisIds = access
                 .Filter(context.Analyses, AccessLevel.Observer)
                 .Select(a => a.Id);
             query = query.Where(ir =>
                 ir.Analyses.Any(a =>
                     analysisIds.Contains(a.Id) && analysisTypeStrings.Contains(a.AnalysisType)
-                )
+                ) || ir.Results.Any(r => analysisTypes.Contains(r.AnalysisType))
             );
         }
 

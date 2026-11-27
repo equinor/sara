@@ -8,6 +8,8 @@ export function formatAnalysisType(analysisType: string | undefined): string {
       return "CLOE";
     case "CO2":
       return "CO2";
+    case "AcousticMeasurement":
+      return "Acoustic measurement";
     default:
       return analysisType ?? "\u2013";
   }

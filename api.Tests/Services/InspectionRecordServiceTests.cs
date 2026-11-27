@@ -164,6 +164,35 @@ public class InspectionRecordServiceTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("RI_ANOMALY", true)]
+    [InlineData("ri_normal", false)]
+    [InlineData("RI_UNEXPECTED", null)]
+    public async Task CreateFromMqttMessage_WithAcousticMetadata_StoresIsarDetectionResult(
+        string result,
+        bool? expectedDetection
+    )
+    {
+        var message = _db.NewIsarInspectionResultMessage(
+            inspectionType: "AcousticMeasurement",
+            blobName: "clip.mp4",
+            acousticMetadata: DatabaseUtilities.NewAcousticMetadataMessage(result),
+            timestamp: new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc)
+        );
+
+        var created = await CreateInScope(message);
+
+        var stored = Assert.Single(
+            await _context
+                .InspectionResults.Where(r => r.InspectionRecordId == created.Id)
+                .ToListAsync(TestContext.Current.CancellationToken)
+        );
+        Assert.Equal(ResultSource.Isar, stored.Source);
+        Assert.Equal(AnalysisTypeEnum.AcousticMeasurement, stored.AnalysisType);
+        Assert.Equal(expectedDetection, stored.Detection);
+        Assert.Equal(message.Timestamp, stored.CreatedAt);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task CreateAndTrigger_SavesGroupWithRecordAtomically(bool invalidBlob)

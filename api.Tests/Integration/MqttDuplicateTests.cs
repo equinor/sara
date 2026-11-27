@@ -113,7 +113,10 @@ public class MqttDuplicateTests : IAsyncLifetime
     [Fact]
     public async Task Duplicate_DoesNotCreateRecordsOrRetriggerAnalyses()
     {
-        var message = _db.NewIsarInspectionResultMessage(requiredAnalysis: ["per-record-test"]);
+        var message = _db.NewIsarInspectionResultMessage(
+            requiredAnalysis: ["per-record-test"],
+            acousticMetadata: DatabaseUtilities.NewAcousticMetadataMessage("RI_ANOMALY")
+        );
         await Process(message);
 
         await Process(message);
@@ -121,6 +124,10 @@ public class MqttDuplicateTests : IAsyncLifetime
         Assert.Equal(
             1,
             await _context.InspectionRecords.CountAsync(TestContext.Current.CancellationToken)
+        );
+        Assert.Equal(
+            1,
+            await _context.InspectionResults.CountAsync(TestContext.Current.CancellationToken)
         );
         Assert.Equal(1, await _context.Analyses.CountAsync(TestContext.Current.CancellationToken));
         Assert.Equal(

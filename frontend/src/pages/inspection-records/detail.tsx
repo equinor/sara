@@ -10,6 +10,7 @@ import { useResourceDetail } from "../../api/queries";
 import { ErrorText } from "../../components/Styles";
 import InspectionRecordMetadata from "./inspection-records-components/InspectionRecordMetadata";
 import InspectionRecordAnalyses from "./inspection-records-components/InspectionRecordAnalyses";
+import InspectionRecordResults from "./inspection-records-components/InspectionRecordResults";
 
 Icon.add({ arrow_back });
 
@@ -41,6 +42,7 @@ export default function InspectionRecordDetailPage() {
       </Typography>
 
       <InspectionRecordMetadata record={record} navigate={navigate} />
+      <InspectionRecordResults results={record.results} />
       <InspectionRecordAnalyses analyses={record.analyses} navigate={navigate} />
     </div>
   );

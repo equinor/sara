@@ -127,6 +127,24 @@ export interface InspectionRecord {
   timestamp?: string | null;
   analysisGroupId?: string | null;
   analyses?: Analysis[];
+  results?: InspectionResult[];
+}
+
+export type ResultSource = "Isar" | "Argo";
+
+export interface InspectionResult {
+  id: string;
+  inspectionRecordId: string;
+  workflowId?: string | null;
+  source: ResultSource;
+  analysisType: string;
+  createdAt: string;
+  detection?: boolean | null;
+  value?: number | null;
+  unit?: string | null;
+  decimalPlaces?: number | null;
+  confidence?: number | null;
+  warning?: string | null;
 }
 
 export interface WorkflowWithoutSAS {
