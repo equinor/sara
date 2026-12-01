@@ -10,6 +10,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading.Tasks;
 using api.Database.Context;
+using api.Database.Models;
 using Api.Test.Database;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -290,6 +291,185 @@ public class InspectionApplicationAccessTests : IAsyncLifetime
                 TestContext.Current.CancellationToken
             );
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExplicitScopeNarrowsRecordsAndAnalysesBeforePaginationAndSas(bool admin)
+    {
+        var allowed = await _db.NewInspectionRecord(installationCode: "kaa");
+        var mixedOnly = await _db.NewInspectionRecord(
+            installationCode: "KAA",
+            inspectionId: "mixed-only"
+        );
+        var denied = await _db.NewInspectionRecord(installationCode: "NLS", inspectionId: "denied");
+        var safeAnalysis = await _db.NewAnalysis(type: "CLOE", inspectionRecords: [allowed]);
+        var mixedAnalysis = await _db.NewAnalysis(
+            type: "CLOE",
+            inspectionRecords: [allowed, mixedOnly, denied]
+        );
+        foreach (var analysis in new[] { safeAnalysis, mixedAnalysis })
+        {
+            var run = await _db.NewAnalysisRun(analysis);
+            run.Status = AnalysisRunStatus.Succeeded;
+            var workflow = await _db.NewWorkflow(
+                run,
+                workflowType: "cloe",
+                outputBlobStorageLocation: _db.NewBlobStorageLocation(
+                    blobName: $"{analysis.Id}.jpg"
+                )
+            );
+            workflow.Status = WorkflowStatus.Succeeded;
+            workflow.ResultJson = """{"oilLevel":0.7,"confidence":0.9}""";
+        }
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        UseApplicationRoles(admin ? ["Role.Admin"] : ["Role.Observer.KAA", "Role.Observer.NLS"]);
+
+        foreach (
+            var path in new[]
+            {
+                "/api/inspection-record?AnalysisTypes=CLOE&PageSize=1&InstallationScope=kaa",
+                $"/api/inspection-record/id/{allowed.Id}?InstallationScope=kaa",
+                $"/api/inspection-record/inspection-id/{allowed.InspectionId}?InstallationScope=kaa",
+            }
+        )
+        {
+            _factory.BlobStorageService.SasRequests.Clear();
+            using var response = await _client.GetAsync(
+                path,
+                TestContext.Current.CancellationToken
+            );
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal(
+                "KAA",
+                Assert.Single(response.Headers.GetValues("X-Inspection-Installation-Scope"))
+            );
+            var json = await response.Content.ReadAsStringAsync(
+                TestContext.Current.CancellationToken
+            );
+            Assert.Contains(safeAnalysis.Id.ToString(), json);
+            Assert.Contains($"{safeAnalysis.Id}.jpg", json);
+            Assert.DoesNotContain(mixedAnalysis.Id.ToString(), json);
+            Assert.DoesNotContain(denied.Id.ToString(), json);
+            Assert.DoesNotContain(mixedOnly.Id.ToString(), json);
+            Assert.Equal(
+                $"{safeAnalysis.Id}.jpg",
+                Assert.Single(_factory.BlobStorageService.SasRequests).BlobName
+            );
+            if (path.StartsWith("/api/inspection-record?"))
+            {
+                using var page = JsonDocument.Parse(json);
+                Assert.Equal(1, page.RootElement.GetProperty("totalCount").GetInt32());
+                Assert.Equal(1, page.RootElement.GetProperty("totalPages").GetInt32());
+                Assert.Equal(
+                    allowed.Id,
+                    page.RootElement.GetProperty("items")[0].GetProperty("id").GetGuid()
+                );
+            }
+        }
+
+        foreach (
+            var path in new[]
+            {
+                $"/api/inspection-record/id/{denied.Id}?InstallationScope=KAA",
+                $"/api/inspection-record/inspection-id/{denied.InspectionId}?InstallationScope=KAA",
+            }
+        )
+        {
+            using var response = await _client.GetAsync(
+                path,
+                TestContext.Current.CancellationToken
+            );
+            Assert.Equal(
+                admin ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden,
+                response.StatusCode
+            );
+            Assert.False(response.Headers.Contains("X-Inspection-Installation-Scope"));
+        }
+
+        using var unscoped = await _client.GetAsync(
+            $"/api/inspection-record/id/{allowed.Id}",
+            TestContext.Current.CancellationToken
+        );
+        Assert.Equal(HttpStatusCode.OK, unscoped.StatusCode);
+        Assert.False(unscoped.Headers.Contains("X-Inspection-Installation-Scope"));
+        Assert.Contains(
+            $"{mixedAnalysis.Id}.jpg",
+            await unscoped.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)
+        );
+
+        using var multiple = await _client.GetAsync(
+            "/api/inspection-record?AnalysisTypes=CLOE&InstallationScope=nls&InstallationScope=kaa&InstallationScope=KAA",
+            TestContext.Current.CancellationToken
+        );
+        Assert.Equal(HttpStatusCode.OK, multiple.StatusCode);
+        Assert.Equal(
+            "KAA,NLS",
+            Assert.Single(multiple.Headers.GetValues("X-Inspection-Installation-Scope"))
+        );
+        using var multiplePage = JsonDocument.Parse(
+            await multiple.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)
+        );
+        Assert.Equal(3, multiplePage.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Contains($"{mixedAnalysis.Id}.jpg", multiplePage.RootElement.GetRawText());
+
+        using var conflictingFilter = await _client.GetAsync(
+            "/api/inspection-record?InstallationCode=NLS&InstallationScope=KAA",
+            TestContext.Current.CancellationToken
+        );
+        Assert.Equal(HttpStatusCode.OK, conflictingFilter.StatusCode);
+        Assert.Equal(
+            "KAA",
+            Assert.Single(conflictingFilter.Headers.GetValues("X-Inspection-Installation-Scope"))
+        );
+        using var emptyPage = JsonDocument.Parse(
+            await conflictingFilter.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)
+        );
+        Assert.Equal(0, emptyPage.RootElement.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task ExplicitScopeRejectsMalformedOrUnauthorizedCodesWithoutAcknowledgement()
+    {
+        var record = await _db.NewInspectionRecord(installationCode: "KAA");
+        UseApplicationRoles("Role.Observer.KAA");
+        foreach (
+            var path in new[]
+            {
+                "/api/inspection-record",
+                $"/api/inspection-record/id/{record.Id}",
+                $"/api/inspection-record/inspection-id/{record.InspectionId}",
+            }
+        )
+        {
+            foreach (
+                var malformed in new[] { "", "KA", "KAAX", "K-A", "\u00c5AA", " KAA", "KAA,NLS" }
+            )
+            {
+                using var response = await _client.GetAsync(
+                    $"{path}?InstallationScope={Uri.EscapeDataString(malformed)}",
+                    TestContext.Current.CancellationToken
+                );
+                Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+                Assert.False(response.Headers.Contains("X-Inspection-Installation-Scope"));
+            }
+            foreach (
+                var query in new[]
+                {
+                    "InstallationScope=NLS",
+                    "InstallationScope=KAA&InstallationScope=NLS",
+                }
+            )
+            {
+                using var response = await _client.GetAsync(
+                    $"{path}?{query}",
+                    TestContext.Current.CancellationToken
+                );
+                Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+                Assert.False(response.Headers.Contains("X-Inspection-Installation-Scope"));
+            }
         }
     }
 }

@@ -156,7 +156,7 @@ submission/update through `PUT /api/feedback/analysis-run/{runId}` within author
 installations; this is intentional for the dashboard integration. Feedback linked
 to multiple installations requires access to all of them. Inspection creation,
 deletion, adding analyses and feedback deletion still require `Role.Admin`.
-No new role, policy or endpoint capability is introduced by this integration.
+No new role or authorization policy is introduced by this integration.
 Inspection responses already include optional anonymized/visualized image SAS
 URLs; these grant blob reads for one hour, independently of device revocation.
 
@@ -173,6 +173,32 @@ Flotilla-issued device credentials are verified by Flotilla, not SARA. Flotilla
 must enforce each device's installations before using its application token,
 especially when the service principal can read several installations.
 `InstallationCode` is a query filter, not a device authorization boundary.
+
+### Narrowing inspection reads to device installations
+
+The three inspection GET routes above accept optional repeated `InstallationScope`
+query parameters, for example `?InstallationScope=KAA&InstallationScope=NLS`.
+Each code must be exactly three ASCII letters or digits; codes are normalized to
+uppercase, deduplicated and sorted. Empty, malformed or comma-separated values
+return 400. Requesting any installation outside the caller's Observer grants
+returns 403 (Admin may request any valid installation).
+
+An explicit scope narrows both records and **all linked inspections of each nested
+analysis**, before analysis-type filtering, counting, pagination or SAS generation.
+It also constrains Admin callers. Existing `InstallationCode` substring filtering
+can further restrict the result but cannot expand this scope. Omitted scope keeps
+existing behavior. Scoped detail reads outside the scope follow existing missing
+record behavior: 403 for Observer and 404 for Admin.
+
+Successful explicitly scoped responses include
+`X-Inspection-Installation-Scope: KAA,NLS` with the sorted unique uppercase requested
+scope, even for an empty list. Unscoped requests and rejected requests do not receive
+this acknowledgement. Flotilla must derive the requested scope from authenticated
+device grants, require an exactly matching response header, and check returned root
+installation codes before exposing data. Missing/mismatched acknowledgement must
+fail closed, including when an older SARA deployment silently ignores the query.
+This is a narrowing mechanism, not a device identity assertion or a new grant.
+Other endpoints, including feedback, do not implement this query contract.
 
 ## Test & format
 
