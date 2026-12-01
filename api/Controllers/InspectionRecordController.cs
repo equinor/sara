@@ -22,7 +22,7 @@ public class InspectionRecordController(
 ) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = InstallationAccess.ObserverPolicy)]
+    [Authorize(Policy = InstallationAccess.InspectionReadPolicy)]
     [ProducesResponseType(typeof(PagedResponse<InspectionRecord>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -34,7 +34,10 @@ public class InspectionRecordController(
     {
         try
         {
-            var page = await inspectionRecordService.GetInspectionRecords(parameters);
+            var page = await inspectionRecordService.GetInspectionRecords(
+                parameters,
+                AccessLevel.InspectionRead
+            );
 
             var pageDtos = page.Select(
                     (record) =>
@@ -86,7 +89,7 @@ public class InspectionRecordController(
     }
 
     [HttpGet]
-    [Authorize(Policy = InstallationAccess.ObserverPolicy)]
+    [Authorize(Policy = InstallationAccess.InspectionReadPolicy)]
     [Route("id/{id:guid}")]
     [ProducesResponseType(typeof(InspectionRecord), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -97,7 +100,7 @@ public class InspectionRecordController(
     {
         try
         {
-            var record = await inspectionRecordService.ReadById(id);
+            var record = await inspectionRecordService.ReadById(id, AccessLevel.InspectionRead);
             if (record is null)
             {
                 return NotFound($"Could not find inspection record with id {id}");
@@ -117,7 +120,7 @@ public class InspectionRecordController(
     }
 
     [HttpGet]
-    [Authorize(Policy = InstallationAccess.ObserverPolicy)]
+    [Authorize(Policy = InstallationAccess.InspectionReadPolicy)]
     [Route("inspection-id/{inspectionId}")]
     [ProducesResponseType(typeof(InspectionRecord), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -131,7 +134,10 @@ public class InspectionRecordController(
         inspectionId = Sanitize.SanitizeUserInput(inspectionId);
         try
         {
-            var record = await inspectionRecordService.ReadByInspectionId(inspectionId);
+            var record = await inspectionRecordService.ReadByInspectionId(
+                inspectionId,
+                AccessLevel.InspectionRead
+            );
             if (record is null)
             {
                 return NotFound(

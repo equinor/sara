@@ -166,6 +166,13 @@ builder.Services.ConfigureJwtBearerLogging();
 
 builder
     .Services.AddAuthorizationBuilder()
+    .AddPolicy(InstallationAccess.InspectionReadPolicy, policy =>
+        policy
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context =>
+                InstallationAccess.HasAccess(context.User, AccessLevel.InspectionRead)
+            )
+    )
     .AddPolicy(InstallationAccess.ObserverPolicy, policy =>
         policy
             .RequireAuthenticatedUser()

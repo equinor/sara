@@ -129,6 +129,50 @@ real OpenTelemetry export, etc.).
   alongside the realm that defines the clients and scopes. Change it there, not here.
 
 
+## Dashboard application access
+
+SARA accepts validated bearer tokens from both users and applications. Authorization
+comes from the token's roles, not the delegated `user_impersonation` scope alone.
+
+| Role | Access |
+| ---- | ------ |
+| `Role.ReadOnly.<CODE>` | Installation-scoped inspection list and detail reads only (routes below). |
+| `Role.Observer.<CODE>` | Existing installation-scoped observer access, including feedback updates. |
+| `Role.Admin` | Existing global administrator access. |
+
+`<CODE>` must be exactly three ASCII letters or digits. Role prefixes are
+case-sensitive; installation codes are case-insensitive. Multiple installation
+roles combine within each access level; a ReadOnly grant does not extend an
+Observer grant's installations for feedback or other observer-only operations.
+
+ReadOnly is accepted on these GET routes:
+
+- `/api/inspection-record`
+- `/api/inspection-record/id/{id}`
+- `/api/inspection-record/inspection-id/{inspectionId}`
+
+The list retains its existing filters, pagination and response shape. Records and
+nested analyses remain installation-filtered before pagination; an analysis linked
+to an unauthorized installation is omitted. Other endpoints, including feedback,
+measurement/image endpoints and mutations, retain their existing policies.
+Inspection responses already include optional anonymized/visualized image SAS
+URLs; these grant blob reads for one hour, independently of device revocation.
+
+Entra application permissions must be provisioned **outside this repository** for
+each environment: expose the required `Role.ReadOnly.<CODE>` app roles with
+`Application` in `allowedMemberTypes`, and assign the approved roles to the Flotilla
+backend service principal. Verify the actual resource identifier URI, role IDs and
+assignments in the tenant; these are not deployed by this change. The backend
+requests a client-credentials/workload-identity token for the confirmed SARA
+resource's `/.default` scope, not `user_impersonation`. Do not grant `Role.Admin`
+for dashboard reads.
+
+Flotilla-issued device credentials are verified by Flotilla, not SARA. Flotilla
+must enforce each device's installations before using its application token,
+especially when the service principal can read several installations.
+`InstallationCode` is a query filter, not a device authorization boundary.
+Tokens combining ReadOnly with Observer/Admin retain the latter roles' privileges.
+
 ## Test & format
 
 ```bash

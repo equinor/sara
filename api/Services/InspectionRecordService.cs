@@ -23,14 +23,18 @@ public interface IInspectionRecordService
 
     public Task<InspectionRecord> CreateAndTrigger(CreateInspectionRecordRequest request);
 
-    public Task<InspectionRecord?> ReadById(Guid id);
+    public Task<InspectionRecord?> ReadById(Guid id, AccessLevel level = AccessLevel.Observer);
 
-    public Task<InspectionRecord?> ReadByInspectionId(string inspectionId);
+    public Task<InspectionRecord?> ReadByInspectionId(
+        string inspectionId,
+        AccessLevel level = AccessLevel.Observer
+    );
 
     public Task<bool> ExistsByInspectionIdAndType(string inspectionId, string? inspectionType);
 
     public Task<PagedList<InspectionRecord>> GetInspectionRecords(
-        InspectionRecordParameters parameters
+        InspectionRecordParameters parameters,
+        AccessLevel level = AccessLevel.Observer
     );
 
     public Task<List<string>> GetStidTags(InspectionRecordStidParameters parameters);
@@ -380,18 +384,21 @@ public class InspectionRecordService(
                     .ThenInclude(r => r.Feedback);
     }
 
-    public async Task<InspectionRecord?> ReadById(Guid id)
+    public async Task<InspectionRecord?> ReadById(Guid id, AccessLevel level = AccessLevel.Observer)
     {
-        var record = await GetRecords(AccessLevel.Observer).FirstOrDefaultAsync(ir => ir.Id == id);
-        access.RequireAccessToLookupResult(wasFound: record is not null, AccessLevel.Observer);
+        var record = await GetRecords(level).FirstOrDefaultAsync(ir => ir.Id == id);
+        access.RequireAccessToLookupResult(wasFound: record is not null, level);
         return record;
     }
 
-    public async Task<InspectionRecord?> ReadByInspectionId(string inspectionId)
+    public async Task<InspectionRecord?> ReadByInspectionId(
+        string inspectionId,
+        AccessLevel level = AccessLevel.Observer
+    )
     {
-        var record = await GetRecords(AccessLevel.Observer)
+        var record = await GetRecords(level)
             .FirstOrDefaultAsync(ir => ir.InspectionId == inspectionId);
-        access.RequireAccessToLookupResult(wasFound: record is not null, AccessLevel.Observer);
+        access.RequireAccessToLookupResult(wasFound: record is not null, level);
         return record;
     }
 
@@ -531,10 +538,11 @@ public class InspectionRecordService(
     }
 
     public async Task<PagedList<InspectionRecord>> GetInspectionRecords(
-        InspectionRecordParameters parameters
+        InspectionRecordParameters parameters,
+        AccessLevel level = AccessLevel.Observer
     )
     {
-        var query = GetRecords(AccessLevel.Observer);
+        var query = GetRecords(level);
 
         if (parameters.InspectionIds != null && parameters.InspectionIds.Count > 0)
             query = query.Where(ir =>
@@ -565,9 +573,7 @@ public class InspectionRecordService(
             [
                 .. parameters.AnalysisTypes.Select((a) => a.ToString()),
             ];
-            var analysisIds = access
-                .Filter(context.Analyses, AccessLevel.Observer)
-                .Select(a => a.Id);
+            var analysisIds = access.Filter(context.Analyses, level).Select(a => a.Id);
             query = query.Where(ir =>
                 ir.Analyses.Any(a =>
                     analysisIds.Contains(a.Id) && analysisTypeStrings.Contains(a.AnalysisType)
