@@ -7,7 +7,6 @@ public enum AccessLevel
 {
     Observer,
     Admin,
-    InspectionRead,
 }
 
 public class InstallationAccessException() : Exception("Installation access denied");
@@ -23,8 +22,6 @@ public class InstallationAccess(
 
     // Full access to all read and write operations across installations.
     public const string AdminPolicy = "Installation.Admin";
-
-    public const string InspectionReadPolicy = "Installation.InspectionRead";
 
     // No HTTP context is trusted background processing; a missing auth header still has a context.
     public bool HasFullAccess(AccessLevel level) =>
@@ -161,10 +158,7 @@ public class InstallationAccess(
                 level != AccessLevel.Admin
                 && parts.Length == 3
                 && parts[0] == "Role"
-                && (
-                    parts[1] == "Observer"
-                    || (level == AccessLevel.InspectionRead && parts[1] == "ReadOnly")
-                )
+                && parts[1] == "Observer"
                 && parts[2].Length == 3
                 && parts[2].All(char.IsAsciiLetterOrDigit)
             )

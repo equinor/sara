@@ -14,6 +14,7 @@ using Api.Test.Database;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -23,7 +24,7 @@ using Xunit;
 
 namespace Api.Test.Controllers;
 
-public class InspectionReadOnlyTests : IAsyncLifetime
+public class InspectionApplicationAccessTests : IAsyncLifetime
 {
     private const string Issuer = "https://sara.test";
     private const string Audience = "00000000-0000-0000-0000-000000000000";
@@ -104,7 +105,7 @@ public class InspectionReadOnlyTests : IAsyncLifetime
             inspectionRecords: [allowed, denied]
         );
         await _db.NewAnalysis(type: "CLOE", inspectionRecords: [denied]);
-        UseApplicationRoles("Role.ReadOnly.tst");
+        UseApplicationRoles("Role.Observer.tst");
 
         using var page = JsonDocument.Parse(
             await _client.GetStringAsync(
@@ -160,7 +161,7 @@ public class InspectionReadOnlyTests : IAsyncLifetime
         );
         Assert.Equal(0, filteredPage.RootElement.GetProperty("totalCount").GetInt32());
 
-        UseApplicationRoles("Role.ReadOnly.TST", "Role.ReadOnly.NON");
+        UseApplicationRoles("Role.Observer.TST", "Role.Observer.NON");
         var combined = await _client.GetStringAsync(
             $"/api/inspection-record/id/{allowed.Id}",
             TestContext.Current.CancellationToken
@@ -169,19 +170,38 @@ public class InspectionReadOnlyTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ReadOnlyRolesDoNotAuthorizeMutationsOrOtherObserverEndpoints()
+    public async Task ObserverApplicationCanSubmitFeedbackButCannotPerformAdminMutations()
     {
         var record = await _db.NewInspectionRecord();
         var analysis = await _db.NewAnalysis(type: "CLOE", inspectionRecords: [record]);
         var run = await _db.NewAnalysisRun(analysis);
-        UseApplicationRoles("Role.ReadOnly.TST");
+        UseApplicationRoles("Role.Observer.TST");
 
         using var feedback = await _client.PutAsJsonAsync(
             $"/api/feedback/analysis-run/{run.Id}",
             new { isCorrect = true },
             TestContext.Current.CancellationToken
         );
-        Assert.Equal(HttpStatusCode.Forbidden, feedback.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, feedback.StatusCode);
+        using var updated = await _client.PutAsJsonAsync(
+            $"/api/feedback/analysis-run/{run.Id}",
+            new { isCorrect = false },
+            TestContext.Current.CancellationToken
+        );
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        Assert.False(
+            (
+                await _context.AnalysisRunFeedbacks.SingleAsync(
+                    f => f.AnalysisRunId == run.Id,
+                    TestContext.Current.CancellationToken
+                )
+            ).IsCorrect
+        );
+        using var deleteFeedback = await _client.DeleteAsync(
+            $"/api/feedback/analysis-run/{run.Id}",
+            TestContext.Current.CancellationToken
+        );
+        Assert.Equal(HttpStatusCode.Forbidden, deleteFeedback.StatusCode);
         using var delete = await _client.DeleteAsync(
             $"/api/inspection-record/id/{record.Id}",
             TestContext.Current.CancellationToken
@@ -199,45 +219,49 @@ public class InspectionReadOnlyTests : IAsyncLifetime
             TestContext.Current.CancellationToken
         );
         Assert.Equal(HttpStatusCode.Forbidden, addAnalysis.StatusCode);
+    }
 
-        foreach (
-            var path in new[]
-            {
-                "/api/inspection-record/stid-tags",
-                $"/api/inspection-record/id/{record.Id}/measurement",
-                $"/api/inspection-record/id/{record.Id}/thermal-image",
-                $"/api/inspection-record/id/{record.Id}/fencilla-image",
-                $"/api/analysis-run/id/{run.Id}",
-            }
-        )
+    [Fact]
+    public async Task AppOnlyFeedbackRequiresEveryLinkedInstallation()
+    {
+        var allowed = await _db.NewInspectionRecord();
+        var denied = await _db.NewInspectionRecord(installationCode: "NON", inspectionId: "denied");
+        var deniedAnalysis = await _db.NewAnalysis(type: "CLOE", inspectionRecords: [denied]);
+        var mixedAnalysis = await _db.NewAnalysis(
+            type: "CLOE",
+            inspectionRecords: [allowed, denied]
+        );
+        var deniedRun = await _db.NewAnalysisRun(deniedAnalysis);
+        var mixedRun = await _db.NewAnalysisRun(mixedAnalysis);
+        UseApplicationRoles("Role.Observer.TST");
+
+        foreach (var run in new[] { deniedRun, mixedRun })
         {
-            using var response = await _client.GetAsync(
-                path,
+            using var response = await _client.PutAsJsonAsync(
+                $"/api/feedback/analysis-run/{run.Id}",
+                new { isCorrect = true },
                 TestContext.Current.CancellationToken
             );
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         }
+        Assert.False(
+            await _context.AnalysisRunFeedbacks.AnyAsync(TestContext.Current.CancellationToken)
+        );
 
-        // An observer grant elsewhere must not turn a read-only installation into a write grant.
-        UseApplicationRoles("Role.ReadOnly.TST", "Role.Observer.NON");
-        using var mixedFeedback = await _client.PutAsJsonAsync(
-            $"/api/feedback/analysis-run/{run.Id}",
+        UseApplicationRoles("Role.Observer.TST", "Role.Observer.NON");
+        using var permitted = await _client.PutAsJsonAsync(
+            $"/api/feedback/analysis-run/{mixedRun.Id}",
             new { isCorrect = true },
             TestContext.Current.CancellationToken
         );
-        Assert.Equal(HttpStatusCode.Forbidden, mixedFeedback.StatusCode);
-        using var measurement = await _client.GetAsync(
-            $"/api/inspection-record/id/{record.Id}/measurement",
-            TestContext.Current.CancellationToken
-        );
-        Assert.Equal(HttpStatusCode.Forbidden, measurement.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, permitted.StatusCode);
     }
 
     [Fact]
-    public async Task InspectionReadsAcceptExistingRolesAndRejectMalformedReadOnlyRoles()
+    public async Task InspectionReadsAcceptExistingRolesAndRejectMalformedObserverRoles()
     {
         var record = await _db.NewInspectionRecord();
-        foreach (var role in new[] { "Role.ReadOnly.TST", "Role.Observer.TST", "Role.Admin" })
+        foreach (var role in new[] { "Role.Observer.TST", "Role.Admin" })
         {
             UseApplicationRoles(role);
             using var response = await _client.GetAsync(
@@ -250,13 +274,13 @@ public class InspectionReadOnlyTests : IAsyncLifetime
         foreach (
             var role in new[]
             {
-                "Role.ReadOnly",
-                "Role.ReadOnly.TSTX",
-                "Role.ReadOnly.TS",
-                "Role.ReadOnly.T-T",
-                "Role.ReadOnly.\u00c5AA",
-                "Role.ReadOnly.TST.extra",
-                "Role.readonly.TST",
+                "Role.Observer",
+                "Role.Observer.TSTX",
+                "Role.Observer.TS",
+                "Role.Observer.T-T",
+                "Role.Observer.\u00c5AA",
+                "Role.Observer.TST.extra",
+                "Role.observer.TST",
             }
         )
         {
