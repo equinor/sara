@@ -1,7 +1,6 @@
 using api.Configurations;
 using api.Database.Context;
 using api.Database.Models;
-using api.MQTT;
 using api.Utilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;

@@ -1,4 +1,3 @@
-#pragma warning disable CS8618
 using api.Configurations;
 using api.Database.Models;
 using api.Services;

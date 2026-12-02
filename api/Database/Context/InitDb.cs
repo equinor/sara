@@ -1,6 +1,5 @@
 using api.Database.Context;
 using api.Database.Models;
-using Microsoft.Extensions.Configuration;
 
 namespace Api.Database.Context
 {

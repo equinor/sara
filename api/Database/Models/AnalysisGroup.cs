@@ -3,8 +3,6 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace api.Database.Models;
 
-#pragma warning disable CS8618
-
 public enum AnalysisGroupStatus
 {
     Pending,
