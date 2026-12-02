@@ -65,7 +65,7 @@ Analysis:
           Value: "2"
 
     anonymizer-acoustic:
-      Template: anonymizer-workflow-templates
+      Template: anonymizer-video-workflow-templates
       Outputs:
         result:
           StorageAccount: AnonStorageAccount

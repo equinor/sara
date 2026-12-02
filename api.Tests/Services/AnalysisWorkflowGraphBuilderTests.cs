@@ -244,7 +244,7 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
 
     [Theory]
     [InlineData("AnonymizeVideo", "anonymizer-video", "anonymizer-video-workflow-templates", "2")]
-    [InlineData("AnonymizeAcoustic", "anonymizer-acoustic", "anonymizer-workflow-templates", null)]
+    [InlineData("AnonymizeAcoustic", "anonymizer-acoustic", "anonymizer-video-workflow-templates", null)]
     public async Task VideoAnonymization_BuildsSingleTaskWithMp4Output(
         string analysisType,
         string workflowType,
