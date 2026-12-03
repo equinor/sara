@@ -48,6 +48,8 @@ public class WorkflowConfig
 
     public string Template { get; set; } = "";
 
+    public string TemplateName { get; set; } = "main";
+
     public Dictionary<string, OutputConfig> Outputs { get; set; } = [];
 
     // Members of the `extras` Argo parameter (the analyzer's --extras).

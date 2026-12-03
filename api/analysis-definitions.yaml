@@ -56,6 +56,7 @@ Analysis:
 
     anonymizer-video:
       Template: anonymizer-video-workflow-templates
+      TemplateName: background
       Outputs:
         result:
           StorageAccount: AnonStorageAccount

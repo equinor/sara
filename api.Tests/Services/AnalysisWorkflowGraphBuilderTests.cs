@@ -243,17 +243,25 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("AnonymizeVideo", "anonymizer-video", "anonymizer-video-workflow-templates", "2")]
+    [InlineData(
+        "AnonymizeVideo",
+        "anonymizer-video",
+        "anonymizer-video-workflow-templates",
+        "background",
+        "2"
+    )]
     [InlineData(
         "AnonymizeAcoustic",
         "anonymizer-acoustic",
         "anonymizer-video-workflow-templates",
+        "main",
         null
     )]
     public async Task VideoAnonymization_BuildsSingleTaskWithMp4Output(
         string analysisType,
         string workflowType,
         string template,
+        string templateEntrypoint,
         string? outputFps
     )
     {
@@ -274,7 +282,8 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
                     BlobName = OutputName(run, workflowType, ".mp4"),
                 }
             ),
-            outputFps is null ? Extras() : Extras(("outputFps", outputFps))
+            outputFps is null ? Extras() : Extras(("outputFps", outputFps)),
+            templateEntrypoint
         );
     }
 
@@ -402,12 +411,13 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
         string? when,
         string input,
         string output,
-        string extras
+        string extras,
+        string templateEntrypoint = "main"
     )
     {
         Assert.Equal(AnalysisWorkflowGraphBuilder.GetTaskName(workflow), task.Name);
         Assert.Equal(templateName, task.TemplateRef.Name);
-        Assert.Equal("main", task.TemplateRef.Template);
+        Assert.Equal(templateEntrypoint, task.TemplateRef.Template);
         Assert.Equal(depends, task.Depends);
         Assert.Equal(when, task.When);
 

@@ -36,7 +36,8 @@ public sealed class CocoDatasetFormatHandler(IBenchmarkBlobReader blobReader)
         string split,
         string runId,
         int imageId,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        string? artifactsPrefix = null
     )
     {
         var (gtIndex, image) = await GetRequiredCocoImageAsync(
@@ -47,7 +48,7 @@ public sealed class CocoDatasetFormatHandler(IBenchmarkBlobReader blobReader)
             cancellationToken
         );
 
-        var prefix = $"{version}/benchmark-results/{split}/{runId}";
+        var prefix = artifactsPrefix ?? $"{version}/benchmark-results/{split}/{runId}";
         var predIndex = await GetCachedCocoIndexAsync(
             container,
             $"{prefix}/{PredictionsRelativePath}",

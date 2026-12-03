@@ -69,7 +69,9 @@ public record BenchmarkRunMetadataDto(
     [property: JsonPropertyName("evaluator")] string Evaluator,
     [property: JsonPropertyName("protocol")] string Protocol,
     [property: JsonPropertyName("configuration")] Dictionary<string, JsonElement?>? Configuration,
-    [property: JsonPropertyName("execution")] BenchmarkExecutionDto Execution
+    [property: JsonPropertyName("execution")] BenchmarkExecutionDto Execution,
+    [property: JsonPropertyName("attempt_id")] string? AttemptId = null,
+    [property: JsonPropertyName("artifacts_prefix")] string? ArtifactsPrefix = null
 );
 
 public record BenchmarkRunDatasetDto(
@@ -81,7 +83,8 @@ public record BenchmarkRunDatasetDto(
 
 public record BenchmarkExecutionDto(
     [property: JsonPropertyName("hardware")] string Hardware,
-    [property: JsonPropertyName("timing_scope")] string TimingScope
+    [property: JsonPropertyName("timing_scope")] string TimingScope,
+    [property: JsonPropertyName("capacity_type")] string? CapacityType = null
 );
 
 public record BenchmarkSummaryMetricDto(

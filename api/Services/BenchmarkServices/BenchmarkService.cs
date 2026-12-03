@@ -228,6 +228,7 @@ public sealed class BenchmarkService(
         var prefix = $"{version}/benchmark-results/{split}/{runId}";
         BenchmarkRunMetadataDto? run;
         BenchmarkMetricsDto? metrics;
+        string artifactsPrefix;
         try
         {
             run = await blobReader.DownloadJsonAsync<BenchmarkRunMetadataDto>(
@@ -235,9 +236,10 @@ public sealed class BenchmarkService(
                 $"{prefix}/run.json",
                 cancellationToken
             );
+            artifactsPrefix = ResolveArtifactsPrefix(prefix, run?.ArtifactsPrefix);
             metrics = await blobReader.DownloadJsonAsync<BenchmarkMetricsDto>(
                 definition.Container,
-                $"{prefix}/metrics.json",
+                $"{artifactsPrefix}/metrics.json",
                 cancellationToken
             );
         }
@@ -245,7 +247,8 @@ public sealed class BenchmarkService(
         {
             throw new KeyNotFoundException($"Benchmark run '{runId}' was not found.");
         }
-        catch (Exception ex) when (ex is RequestFailedException or JsonException)
+        catch (Exception ex)
+            when (ex is RequestFailedException or JsonException or ArgumentException)
         {
             return new BenchmarkRunDetailDto(runId, null, null, null, false, ex.Message);
         }
@@ -256,12 +259,12 @@ public sealed class BenchmarkService(
         );
         var perImage = await blobReader.TryGetPerImageAsync(
             definition.Container,
-            prefix,
+            artifactsPrefix,
             cancellationToken
         );
         var hasPredictions = await blobReader.ExistsAsync(
             definition.Container,
-            $"{prefix}/{formatHandler.PredictionsRelativePath}"
+            $"{artifactsPrefix}/{formatHandler.PredictionsRelativePath}"
         );
 
         return new BenchmarkRunDetailDto(runId, run, metrics, perImage, hasPredictions, null);
@@ -285,13 +288,21 @@ public sealed class BenchmarkService(
             definition.Container,
             cancellationToken
         );
+        var runPrefix = $"{version}/benchmark-results/{split}/{runId}";
+        var run = await TryDownloadRunMetadataAsync(
+            definition.Container,
+            runPrefix,
+            cancellationToken
+        );
+        var artifactsPrefix = ResolveArtifactsPrefix(runPrefix, run?.ArtifactsPrefix);
         return await formatHandler.GetImageComparisonAsync(
             definition.Container,
             version,
             split,
             runId,
             imageId,
-            cancellationToken
+            cancellationToken,
+            artifactsPrefix
         );
     }
 
@@ -477,19 +488,22 @@ public sealed class BenchmarkService(
         await throttle.WaitAsync(cancellationToken);
         try
         {
+            var runPrefix = $"{resultsPrefix}{runId}";
             var run = await blobReader.DownloadJsonAsync<BenchmarkRunMetadataDto>(
                 container,
-                $"{resultsPrefix}{runId}/run.json",
+                $"{runPrefix}/run.json",
                 cancellationToken
             );
+            var artifactsPrefix = ResolveArtifactsPrefix(runPrefix, run?.ArtifactsPrefix);
             var metrics = await blobReader.DownloadJsonAsync<BenchmarkMetricsDto>(
                 container,
-                $"{resultsPrefix}{runId}/metrics.json",
+                $"{artifactsPrefix}/metrics.json",
                 cancellationToken
             );
             return new BenchmarkResultDto(runId, run, metrics, null);
         }
-        catch (Exception ex) when (ex is RequestFailedException or JsonException)
+        catch (Exception ex)
+            when (ex is RequestFailedException or JsonException or ArgumentException)
         {
             logger.LogWarning(
                 ex,
@@ -504,6 +518,42 @@ public sealed class BenchmarkService(
         {
             throttle.Release();
         }
+    }
+
+    private async Task<BenchmarkRunMetadataDto?> TryDownloadRunMetadataAsync(
+        string container,
+        string runPrefix,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            return await blobReader.DownloadJsonAsync<BenchmarkRunMetadataDto>(
+                container,
+                $"{runPrefix}/run.json",
+                cancellationToken
+            );
+        }
+        catch (Exception ex) when (ex is RequestFailedException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string ResolveArtifactsPrefix(string runPrefix, string? artifactsPrefix)
+    {
+        if (string.IsNullOrWhiteSpace(artifactsPrefix))
+        {
+            return runPrefix;
+        }
+
+        var segments = artifactsPrefix.Split('/');
+        foreach (var segment in segments)
+        {
+            BenchmarkWorkflowMapper.ValidateSegment(segment, nameof(artifactsPrefix));
+        }
+
+        return $"{runPrefix}/{string.Join('/', segments)}";
     }
 
     private BenchmarkDefinition ResolveDefinition(string datasetId) =>

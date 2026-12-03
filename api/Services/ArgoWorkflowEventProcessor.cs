@@ -430,20 +430,39 @@ public class ArgoWorkflowEventProcessor(
         IReadOnlyDictionary<string, ArgoNodeStatus> nodes
     )
     {
-        if (node.Type != "Retry" || node.Children is null)
+        if (node.Children is null)
         {
             return null;
         }
 
-        foreach (var childId in Enumerable.Reverse(node.Children))
+        if (node.Type == "Retry")
         {
-            if (childId is null || nodes.GetValueOrDefault(childId) is not { } child)
+            foreach (var childId in Enumerable.Reverse(node.Children))
             {
-                return null;
+                if (childId is null || nodes.GetValueOrDefault(childId) is not { } child)
+                {
+                    return null;
+                }
+                if (child.NodeFlag?.Retried == true)
+                {
+                    return FindFinalRetryAttempt(child, nodes) ?? child;
+                }
             }
-            if (child.NodeFlag?.Retried == true)
+            return null;
+        }
+
+        if (node.Type is "Steps" or "StepGroup")
+        {
+            foreach (var childId in Enumerable.Reverse(node.Children))
             {
-                return child;
+                if (childId is null || nodes.GetValueOrDefault(childId) is not { } child)
+                {
+                    continue;
+                }
+                if (child.Phase is "Failed" or "Error")
+                {
+                    return FindFinalRetryAttempt(child, nodes) ?? child;
+                }
             }
         }
         return null;

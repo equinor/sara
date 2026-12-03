@@ -201,7 +201,11 @@ public class AnalysisWorkflowGraphBuilder(
         new()
         {
             Name = GetTaskName(workflow),
-            TemplateRef = new ArgoTemplateRef { Name = config.Template, Template = "main" },
+            TemplateRef = new ArgoTemplateRef
+            {
+                Name = config.Template,
+                Template = config.TemplateName,
+            },
             Depends = previousTaskName is null
                 ? null
                 : $"{previousTaskName}.Succeeded || {previousTaskName}.Skipped || {previousTaskName}.Omitted",

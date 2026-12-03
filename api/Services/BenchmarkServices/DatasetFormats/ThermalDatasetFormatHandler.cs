@@ -36,7 +36,8 @@ public sealed class ThermalDatasetFormatHandler(IBenchmarkBlobReader blobReader)
         string split,
         string runId,
         int imageId,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        string? artifactsPrefix = null
     )
     {
         var (thermalIndex, sample) = await GetRequiredSampleAsync(
@@ -47,7 +48,7 @@ public sealed class ThermalDatasetFormatHandler(IBenchmarkBlobReader blobReader)
             cancellationToken
         );
 
-        var prefix = $"{version}/benchmark-results/{split}/{runId}";
+        var prefix = artifactsPrefix ?? $"{version}/benchmark-results/{split}/{runId}";
         var predIndex = await GetCachedPredictionsIndexAsync(
             container,
             $"{prefix}/{PredictionsRelativePath}",
