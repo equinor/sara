@@ -15,6 +15,7 @@ public class BlobStorageServiceMock : IBlobStorageService
     public bool BlobExists { get; set; } = true;
     public string BlobContent { get; set; } = "";
     public bool DownloadNotFound { get; set; }
+    public List<BlobStorageLocation> SasRequests { get; } = [];
 
     public Task<MemoryStream> DownloadBlobAsync(BlobStorageLocation location)
     {
@@ -48,6 +49,7 @@ public class BlobStorageServiceMock : IBlobStorageService
         string? contentDisposition = null
     )
     {
+        SasRequests.Add(location);
         var mockSAS = "blablablablablabla";
         if (contentDisposition is not null)
             mockSAS += $"&rscd={Uri.EscapeDataString(contentDisposition)}";

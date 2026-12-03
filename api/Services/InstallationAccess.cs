@@ -51,17 +51,33 @@ public class InstallationAccess(
 
     public IQueryable<InspectionRecord> Filter(
         IQueryable<InspectionRecord> query,
-        AccessLevel level
+        AccessLevel level,
+        string[]? installationScope = null
     )
     {
+        if (installationScope is not null)
+            query = query.Where(record =>
+                installationScope.Contains(record.InstallationCode.ToUpper())
+            );
         if (HasFullAccess(level))
             return query;
         var codes = InstallationCodes(level);
         return query.Where(record => codes.Contains(record.InstallationCode.ToUpper()));
     }
 
-    public IQueryable<Analysis> Filter(IQueryable<Analysis> query, AccessLevel level)
+    public IQueryable<Analysis> Filter(
+        IQueryable<Analysis> query,
+        AccessLevel level,
+        string[]? installationScope = null
+    )
     {
+        if (installationScope is not null)
+            query = query.Where(analysis =>
+                analysis.InspectionRecords.Any()
+                && analysis.InspectionRecords.All(record =>
+                    installationScope.Contains(record.InstallationCode.ToUpper())
+                )
+            );
         if (HasFullAccess(level))
             return query;
         var codes = InstallationCodes(level);

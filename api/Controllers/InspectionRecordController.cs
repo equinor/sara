@@ -18,9 +18,41 @@ public class InspectionRecordController(
     IInspectionRecordService inspectionRecordService,
     IThermalImageService thermalImageService,
     IBlobStorageService blobStorageService,
-    IOptions<AnalysisOptions> analysisOptions
+    IOptions<AnalysisOptions> analysisOptions,
+    InstallationAccess access
 ) : ControllerBase
 {
+    private const string ScopeHeader = "X-Inspection-Installation-Scope";
+
+    private bool TryGetInstallationScope(string[]? requested, out string[]? scope)
+    {
+        scope = null;
+        if (!Request.Query.ContainsKey("InstallationScope"))
+            return true;
+        if (
+            requested is not { Length: > 0 }
+            || requested.Any(code =>
+                code is null || code.Length != 3 || !code.All(char.IsAsciiLetterOrDigit)
+            )
+        )
+            return false;
+
+        scope = requested
+            .Select(code => code.ToUpperInvariant())
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        foreach (var code in scope)
+            access.RequireAccess(code, AccessLevel.Observer);
+        return true;
+    }
+
+    private void AcknowledgeInstallationScope(string[]? scope)
+    {
+        if (scope is not null)
+            Response.Headers[ScopeHeader] = string.Join(",", scope);
+    }
+
     [HttpGet]
     [Authorize(Policy = InstallationAccess.ObserverPolicy)]
     [ProducesResponseType(typeof(PagedResponse<InspectionRecord>), StatusCodes.Status200OK)]
@@ -29,12 +61,17 @@ public class InspectionRecordController(
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<PagedResponse<InspectionRecordDto>>> GetAll(
-        [FromQuery] InspectionRecordParameters parameters
+        [FromQuery] InspectionRecordParameters parameters,
+        [FromQuery] string[]? installationScope = null
     )
     {
+        if (!TryGetInstallationScope(installationScope, out var scope))
+            return BadRequest(
+                "InstallationScope must contain three-character ASCII alphanumeric installation codes."
+            );
         try
         {
-            var page = await inspectionRecordService.GetInspectionRecords(parameters);
+            var page = await inspectionRecordService.GetInspectionRecords(parameters, scope);
 
             var pageDtos = page.Select(
                     (record) =>
@@ -42,6 +79,7 @@ public class InspectionRecordController(
                 )
                 .ToList();
 
+            AcknowledgeInstallationScope(scope);
             return Ok(
                 new PagedResponse<InspectionRecordDto>
                 {
@@ -89,15 +127,23 @@ public class InspectionRecordController(
     [Authorize(Policy = InstallationAccess.ObserverPolicy)]
     [Route("id/{id:guid}")]
     [ProducesResponseType(typeof(InspectionRecord), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult<InspectionRecordDto>> GetById([FromRoute] Guid id)
+    public async Task<ActionResult<InspectionRecordDto>> GetById(
+        [FromRoute] Guid id,
+        [FromQuery] string[]? installationScope = null
+    )
     {
+        if (!TryGetInstallationScope(installationScope, out var scope))
+            return BadRequest(
+                "InstallationScope must contain three-character ASCII alphanumeric installation codes."
+            );
         try
         {
-            var record = await inspectionRecordService.ReadById(id);
+            var record = await inspectionRecordService.ReadById(id, scope);
             if (record is null)
             {
                 return NotFound($"Could not find inspection record with id {id}");
@@ -107,6 +153,7 @@ public class InspectionRecordController(
                 blobStorageService,
                 analysisOptions.Value
             );
+            AcknowledgeInstallationScope(scope);
             return Ok(recordDto);
         }
         catch (Exception e) when (e is not InstallationAccessException)
@@ -120,18 +167,24 @@ public class InspectionRecordController(
     [Authorize(Policy = InstallationAccess.ObserverPolicy)]
     [Route("inspection-id/{inspectionId}")]
     [ProducesResponseType(typeof(InspectionRecord), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<InspectionRecordDto>> GetByInspectionId(
-        [FromRoute] string inspectionId
+        [FromRoute] string inspectionId,
+        [FromQuery] string[]? installationScope = null
     )
     {
+        if (!TryGetInstallationScope(installationScope, out var scope))
+            return BadRequest(
+                "InstallationScope must contain three-character ASCII alphanumeric installation codes."
+            );
         inspectionId = Sanitize.SanitizeUserInput(inspectionId);
         try
         {
-            var record = await inspectionRecordService.ReadByInspectionId(inspectionId);
+            var record = await inspectionRecordService.ReadByInspectionId(inspectionId, scope);
             if (record is null)
             {
                 return NotFound(
@@ -143,6 +196,7 @@ public class InspectionRecordController(
                 blobStorageService,
                 analysisOptions.Value
             );
+            AcknowledgeInstallationScope(scope);
             return Ok(recordDto);
         }
         catch (Exception e) when (e is not InstallationAccessException)

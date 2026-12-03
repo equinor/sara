@@ -129,6 +129,77 @@ real OpenTelemetry export, etc.).
   alongside the realm that defines the clients and scopes. Change it there, not here.
 
 
+## Dashboard application access
+
+SARA accepts validated bearer tokens from both users and applications. Authorization
+comes from the token's roles, not the delegated `user_impersonation` scope alone.
+
+| Role | Access |
+| ---- | ------ |
+| `Role.Observer.<CODE>` | Existing installation-scoped observer access, including feedback updates. |
+| `Role.Admin` | Existing global administrator access. |
+
+`<CODE>` must be exactly three ASCII letters or digits. Role prefixes are
+case-sensitive; installation codes are case-insensitive. Multiple installation
+Observer roles combine to authorize their installations.
+
+The dashboard reuses Observer access, including these GET routes:
+
+- `/api/inspection-record`
+- `/api/inspection-record/id/{id}`
+- `/api/inspection-record/inspection-id/{inspectionId}`
+
+The list retains its existing filters, pagination and response shape. Records and
+nested analyses remain installation-filtered before pagination; an analysis linked
+to an unauthorized installation is omitted. Observer also permits analysis feedback
+submission/update through `PUT /api/feedback/analysis-run/{runId}` within authorized
+installations; this is intentional for the dashboard integration. Feedback linked
+to multiple installations requires access to all of them. Inspection creation,
+deletion, adding analyses and feedback deletion still require `Role.Admin`.
+No new role or authorization policy is introduced by this integration.
+Inspection responses already include optional anonymized/visualized image SAS
+URLs; these grant blob reads for one hour, independently of device revocation.
+
+Entra application permissions must be provisioned **outside this repository** for
+each environment: ensure the existing `Role.Observer.<CODE>` app roles include
+`Application` in `allowedMemberTypes`, and assign the approved roles to the Flotilla
+backend service principal. Verify the actual resource identifier URI, role IDs and
+assignments in the tenant; these are not deployed by this change. The backend
+requests a client-credentials/workload-identity token for the confirmed SARA
+resource's `/.default` scope, not `user_impersonation`. Do not grant `Role.Admin`
+for dashboard inspection reads or analysis feedback.
+
+Flotilla-issued device credentials are verified by Flotilla, not SARA. Flotilla
+must enforce each device's installations before using its application token,
+especially when the service principal can read several installations.
+`InstallationCode` is a query filter, not a device authorization boundary.
+
+### Narrowing inspection reads to device installations
+
+The three inspection GET routes above accept optional repeated `InstallationScope`
+query parameters, for example `?InstallationScope=KAA&InstallationScope=NLS`.
+Each code must be exactly three ASCII letters or digits; codes are normalized to
+uppercase, deduplicated and sorted. Empty, malformed or comma-separated values
+return 400. Requesting any installation outside the caller's Observer grants
+returns 403 (Admin may request any valid installation).
+
+An explicit scope narrows both records and **all linked inspections of each nested
+analysis**, before analysis-type filtering, counting, pagination or SAS generation.
+It also constrains Admin callers. Existing `InstallationCode` substring filtering
+can further restrict the result but cannot expand this scope. Omitted scope keeps
+existing behavior. Scoped detail reads outside the scope follow existing missing
+record behavior: 403 for Observer and 404 for Admin.
+
+Successful explicitly scoped responses include
+`X-Inspection-Installation-Scope: KAA,NLS` with the sorted unique uppercase requested
+scope, even for an empty list. Unscoped requests and rejected requests do not receive
+this acknowledgement. Flotilla must derive the requested scope from authenticated
+device grants, require an exactly matching response header, and check returned root
+installation codes before exposing data. Missing/mismatched acknowledgement must
+fail closed, including when an older SARA deployment silently ignores the query.
+This is a narrowing mechanism, not a device identity assertion or a new grant.
+Other endpoints, including feedback, do not implement this query contract.
+
 ## Test & format
 
 ```bash
