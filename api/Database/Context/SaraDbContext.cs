@@ -21,8 +21,6 @@ namespace api.Database.Context
 
         public DbSet<AnalysisRunFeedback> AnalysisRunFeedbacks { get; set; } = null!;
 
-        public DbSet<CheckMigrationsWork> CheckMigrationsWork { get; set; } = null!;
-
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder

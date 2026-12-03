@@ -17,7 +17,7 @@ namespace api.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -136,17 +136,6 @@ namespace api.Migrations
                         .IsUnique();
 
                     b.ToTable("AnalysisRunFeedbacks");
-                });
-
-            modelBuilder.Entity("api.Database.Models.CheckMigrationsWork", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("CheckMigrationsWork");
                 });
 
             modelBuilder.Entity("api.Database.Models.InspectionRecord", b =>
