@@ -2,6 +2,8 @@ using System.Text.Json;
 using api.Configurations;
 using api.Database.Context;
 using api.Database.Models;
+using api.Services.ResultHandlers.WorkflowResultHandlers;
+using api.Utilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -217,6 +219,7 @@ public class ArgoWorkflowEventProcessor(
                         .Workflows.AsNoTracking()
                         .Include(candidate => candidate.AnalysisRun)
                         .SingleAsync(candidate => candidate.Id == workflow.Id, cancellationToken);
+                    await PersistResultsAsync(completedWorkflow, cancellationToken);
                 }
                 await transaction.CommitAsync(cancellationToken);
                 return completedWorkflow;
@@ -228,6 +231,52 @@ public class ArgoWorkflowEventProcessor(
         {
             await workflowService.OnWorkflowCompleted(completed);
         }
+    }
+
+    private async Task PersistResultsAsync(Workflow workflow, CancellationToken cancellationToken)
+    {
+        if (
+            workflow.ResultJson is null
+            || !WorkflowResultParser.IsSupportedWorkflow(workflow.WorkflowType)
+        )
+            return;
+
+        ParsedWorkflowResult workflowResult;
+        try
+        {
+            workflowResult = WorkflowResultParser.Parse(workflow.WorkflowType, workflow.ResultJson);
+        }
+        catch (JsonException ex)
+        {
+            logger.LogError(
+                ex,
+                "Workflow {WorkflowType} (Id: {WorkflowId}) succeeded but its result JSON could not be parsed; no InspectionResult stored",
+                workflow.WorkflowType,
+                workflow.Id
+            );
+            return;
+        }
+
+        // A retried transaction must not re-insert entities tracked by the rolled-back attempt.
+        context.ChangeTracker.Clear();
+        var records = await InspectionRecordResolver.GetInspectionRecords(context, workflow);
+        var completedAt = workflow.CompletedAt ?? DateTime.UtcNow;
+        context.InspectionResults.AddRange(
+            records.Select(record => new InspectionResult
+            {
+                InspectionRecord = record,
+                WorkflowId = workflow.Id,
+                Source = ResultSource.Argo,
+                AnalysisType = workflowResult.AnalysisType,
+                CreatedAt = completedAt,
+                Detection = workflowResult.Detection,
+                Value = workflowResult.Value,
+                Unit = workflowResult.Unit,
+                Confidence = workflowResult.Confidence,
+                Warning = workflowResult.Warning,
+            })
+        );
+        await context.SaveChangesAsync(cancellationToken);
     }
 
     private async Task MarkInProgressAsync(

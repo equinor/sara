@@ -62,94 +62,42 @@ public class WorkflowDto
         string workflowType
     )
     {
-        if (resultJson is null)
+        if (resultJson is null || !WorkflowResultParser.IsSupportedWorkflow(workflowType))
             return null;
 
-        var jsonOptions = new JsonSerializerOptions()
+        ParsedWorkflowResult workflowResult;
+        try
         {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            PropertyNameCaseInsensitive = true,
-        };
-
-        switch (workflowType)
-        {
-            case "fencilla":
-            {
-                FencillaResult? result;
-                try
-                {
-                    result = JsonSerializer.Deserialize<FencillaResult>(resultJson, jsonOptions);
-                }
-                catch (JsonException)
-                {
-                    return null;
-                }
-
-                var warning = result?.IsBreak == true ? "Breach detected" : result?.Warning;
-
-                return new AnalysisResultDto
-                {
-                    AnalysisId = analysisId,
-                    AnalysisType = nameof(AnalysisTypeEnum.Fencilla),
-                    Value = result?.IsBreak.ToString(),
-                    Unit = "bool [isBreach]",
-                    Warning = warning,
-                    Confidence = result?.Confidence is { } c ? c * 100f : null,
-                };
-            }
-            case "cloe":
-            {
-                CLOEResult? result;
-                try
-                {
-                    result = JsonSerializer.Deserialize<CLOEResult>(resultJson, jsonOptions);
-                }
-                catch (JsonException)
-                {
-                    return null;
-                }
-
-                return new AnalysisResultDto
-                {
-                    AnalysisId = analysisId,
-                    AnalysisType = nameof(AnalysisTypeEnum.CLOE),
-                    Value = result?.OilLevel is { } oil
-                        ? oil.ToString("F5", CultureInfo.InvariantCulture)
-                        : null,
-                    Unit = "",
-                    Confidence = result?.Confidence is { } c ? c * 100f : null,
-                    Warning = result?.Warning,
-                };
-            }
-            case "thermal-reading":
-            {
-                ThermalReadingResult? result;
-                try
-                {
-                    result = JsonSerializer.Deserialize<ThermalReadingResult>(
-                        resultJson,
-                        jsonOptions
-                    );
-                }
-                catch (JsonException)
-                {
-                    return null;
-                }
-
-                return new AnalysisResultDto
-                {
-                    AnalysisId = analysisId,
-                    AnalysisType = nameof(AnalysisTypeEnum.ThermalReading),
-                    Value = result?.Temperature.ToString("F2"),
-                    Unit = "°C",
-                    Confidence = result?.Confidence is null ? null : result.Confidence * 100f,
-                    Warning = result?.Warning,
-                };
-            }
-            default:
-                return null;
+            workflowResult = WorkflowResultParser.Parse(workflowType, resultJson);
         }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        return new AnalysisResultDto
+        {
+            AnalysisId = analysisId,
+            AnalysisType = workflowResult.AnalysisType.ToString(),
+            Value = FormatValue(workflowResult),
+            Unit = workflowResult.Detection is not null ? "bool [isBreach]" : workflowResult.Unit,
+            Confidence = workflowResult.Confidence is { } c ? c * 100f : null,
+            Warning = workflowResult.Warning,
+        };
     }
+
+    // Preserves the string formatting clients received before results were persisted.
+    private static string? FormatValue(ParsedWorkflowResult workflowResult) =>
+        workflowResult switch
+        {
+            { Detection: { } d } => d.ToString(),
+            { Value: { } v, AnalysisType: AnalysisTypeEnum.CLOE } => v.ToString(
+                "F5",
+                CultureInfo.InvariantCulture
+            ),
+            { Value: { } v } => v.ToString("F2", CultureInfo.InvariantCulture),
+            _ => null,
+        };
 
     public Guid Id { get; set; }
     public Guid AnalysisRunId { get; set; }

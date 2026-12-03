@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -220,7 +221,10 @@ public class WorkflowControllerTests : IAsyncLifetime
         Assert.NotNull(workflowDto);
         Assert.Equal(workflowDto.Id, workflow.Id);
         Assert.NotNull(workflowDto.Result);
-        Assert.Equal(temperature.ToString("F2"), workflowDto.Result.Value);
+        Assert.Equal(
+            temperature.ToString("F2", CultureInfo.InvariantCulture),
+            workflowDto.Result.Value
+        );
         Assert.Equal(confidence * 100, workflowDto.Result.Confidence);
     }
 

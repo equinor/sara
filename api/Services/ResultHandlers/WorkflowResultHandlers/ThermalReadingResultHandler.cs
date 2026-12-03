@@ -7,7 +7,7 @@ namespace api.Services.ResultHandlers.WorkflowResultHandlers;
 
 internal sealed class ThermalReadingResult
 {
-    public float Temperature { get; set; }
+    public double? Temperature { get; set; }
     public float? Confidence { get; set; }
     public string? Warning { get; set; }
 }
@@ -60,10 +60,10 @@ public class ThermalReadingResultHandler(
         ThermalReadingResult? result
     )
     {
-        if (result is null)
+        if (result?.Temperature is not { } temperature)
         {
             logger.LogWarning(
-                "Skipping thermal-reading timeseries upload for workflow {WorkflowId}: result is null",
+                "Skipping thermal-reading timeseries upload for workflow {WorkflowId}: result or temperature is null",
                 workflow.Id
             );
             return;
@@ -74,7 +74,7 @@ public class ThermalReadingResultHandler(
             logger.LogWarning(
                 "Skipping thermal-reading timeseries upload for workflow {WorkflowId}: temperature {Temperature}°C, confidence {Confidence} did not meet threshold (> 0.99)",
                 workflow.Id,
-                result.Temperature,
+                temperature,
                 result.Confidence
             );
             return;
@@ -87,9 +87,9 @@ public class ThermalReadingResultHandler(
             Facility = inspectionRecord.InstallationCode,
             ExternalId = "",
             Description = "ThermalReading",
-            Unit = "°C",
+            Unit = WorkflowResultParser.TemperatureUnit,
             AssetId = inspectionRecord.InstallationCode,
-            Value = result.Temperature,
+            Value = temperature,
             Timestamp = inspectionRecord.Timestamp ?? DateTime.UtcNow,
             Step = true,
             Metadata = new Dictionary<string, string>

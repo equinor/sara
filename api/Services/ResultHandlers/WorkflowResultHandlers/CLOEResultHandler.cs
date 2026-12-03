@@ -8,7 +8,7 @@ namespace api.Services.ResultHandlers.WorkflowResultHandlers;
 
 internal sealed class CLOEResult
 {
-    public float? OilLevel { get; set; }
+    public double? OilLevel { get; set; }
     public float? Confidence { get; set; }
     public string? Warning { get; set; }
 }

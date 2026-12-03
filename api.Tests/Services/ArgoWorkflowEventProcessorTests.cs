@@ -176,6 +176,20 @@ public class ArgoWorkflowEventProcessorTests : IAsyncLifetime
         Assert.Equal(visualization ? 0 : 1, _factory.MqttPublisher.AnalysisResultMessages.Count);
         await _context.Entry(run).ReloadAsync(TestContext.Current.CancellationToken);
         Assert.Equal(AnalysisRunStatus.InProgress, run.Status);
+
+        var results = await _context
+            .InspectionResults.AsNoTracking()
+            .ToListAsync(TestContext.Current.CancellationToken);
+        if (visualization)
+        {
+            Assert.Empty(results);
+            return;
+        }
+        var result = Assert.Single(results);
+        Assert.Equal(record.Id, result.InspectionRecordId);
+        Assert.Equal(workflow.Id, result.WorkflowId);
+        Assert.Equal(ResultSource.Argo, result.Source);
+        Assert.Equal(snapshot.CompletedAt, result.CreatedAt);
     }
 
     [Fact]
