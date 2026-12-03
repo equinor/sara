@@ -451,7 +451,7 @@ public class ArgoWorkflowEventProcessor(
             return null;
         }
 
-        if (node.Type is "Steps" or "StepGroup")
+        if (node.Type is "Steps" or "StepGroup" or "Pod")
         {
             foreach (var childId in Enumerable.Reverse(node.Children))
             {
@@ -459,9 +459,13 @@ public class ArgoWorkflowEventProcessor(
                 {
                     continue;
                 }
+                if (FindFinalRetryAttempt(child, nodes) is { } attempt)
+                {
+                    return attempt;
+                }
                 if (child.Phase is "Failed" or "Error")
                 {
-                    return FindFinalRetryAttempt(child, nodes) ?? child;
+                    return child;
                 }
             }
         }

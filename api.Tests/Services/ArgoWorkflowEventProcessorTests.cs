@@ -311,6 +311,61 @@ public class ArgoWorkflowEventProcessorTests : IAsyncLifetime
         Assert.Equal("node-0", workflow.ArgoNodeId);
     }
 
+    [Fact]
+    public async Task SpotFallbackExhausted_StoresFinalRegularAttemptFailure()
+    {
+        var (run, workflow) = await NewInProgressWorkflow();
+        var task = AnalysisWorkflowGraphBuilder.GetTaskName(workflow);
+        var nodes = JsonSerializer.Deserialize<ArgoNodeStatus[]>(
+            $$"""
+            [
+              {
+                "displayName": "{{task}}", "type": "Steps", "phase": "Failed",
+                "message": "child 'node-3' failed",
+                "children": ["node-1"]
+              },
+              {
+                "displayName": "[0]", "type": "StepGroup", "phase": "Succeeded",
+                "children": ["node-2"]
+              },
+              {
+                "displayName": "spot", "type": "Pod", "phase": "Failed",
+                "message": "pod deleted",
+                "children": ["node-3"]
+              },
+              {
+                "displayName": "[1]", "type": "StepGroup", "phase": "Failed",
+                "message": "child 'node-4' failed",
+                "children": ["node-4"]
+              },
+              {
+                "displayName": "regular", "type": "Retry", "phase": "Failed",
+                "message": "No more retries left",
+                "children": ["node-5", "node-6"]
+              },
+              {
+                "displayName": "regular(0)", "type": "Pod", "phase": "Failed",
+                "message": "main: OOMKilled (exit code 137)",
+                "nodeFlag": { "retried": true }
+              },
+              {
+                "displayName": "regular(1)", "type": "Pod", "phase": "Failed",
+                "message": "main: Error (exit code 1): Traceback\nValueError: bad input",
+                "nodeFlag": { "retried": true }
+              }
+            ]
+            """
+        )!;
+
+        await Process(run, "Failed", nodes);
+
+        await _context.Entry(workflow).ReloadAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(
+            "main: Error (exit code 1): Traceback\nValueError: bad input",
+            workflow.ErrorMessage
+        );
+    }
+
     [Theory]
     [InlineData("missing")]
     [InlineData("blank")]
