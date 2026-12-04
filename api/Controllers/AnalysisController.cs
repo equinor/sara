@@ -29,6 +29,15 @@ public class AnalysisController(
         [FromQuery] AnalysisParameters parameters
     )
     {
+        if (
+            parameters.CreatedSince is { } createdSince
+            && parameters.CreatedUntil is { } createdUntil
+            && createdSince.ToUniversalTime() > createdUntil.ToUniversalTime()
+        )
+        {
+            return BadRequest("CreatedSince must be earlier than or equal to CreatedUntil");
+        }
+
         try
         {
             var page = await analysisService.GetAnalyses(parameters);

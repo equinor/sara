@@ -1,5 +1,5 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getConfiguredAnalyses } from "./client";
+import { getConfiguredAnalyses, getInspectionRecordFilterOptions } from "./client";
 
 export type PagedResource =
   | "inspection-records"
@@ -28,6 +28,15 @@ export function useConfiguredAnalyses() {
   return useQuery({
     queryKey: ["sara", "config", "analyses"],
     queryFn: ({ signal }) => getConfiguredAnalyses(signal),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+  });
+}
+
+export function useInspectionRecordFilterOptions() {
+  return useQuery({
+    queryKey: ["sara", "inspection-record-filter-options"],
+    queryFn: ({ signal }) => getInspectionRecordFilterOptions(signal),
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
   });

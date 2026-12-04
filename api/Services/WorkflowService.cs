@@ -33,6 +33,7 @@ public class WorkflowParameters
     public WorkflowStatus? Status { get; set; }
     public Guid? AnalysisRunId { get; set; }
     public DateTime? StartedSince { get; set; }
+    public DateTime? StartedUntil { get; set; }
 }
 
 public class WorkflowService(
@@ -172,6 +173,9 @@ public class WorkflowService(
 
         if (parameters.StartedSince is { } startedSince)
             query = query.Where(w => w.StartedAt >= startedSince.ToUniversalTime());
+
+        if (parameters.StartedUntil is { } startedUntil)
+            query = query.Where(w => w.StartedAt <= startedUntil.ToUniversalTime());
 
         query = query.OrderByDescending(w => w.StartedAt ?? DateTime.MinValue).ThenBy(w => w.Id);
 

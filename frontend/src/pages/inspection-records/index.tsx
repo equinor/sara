@@ -6,7 +6,7 @@ import {
   type InspectionRecord,
   type InspectionRecordParams,
 } from "../../api/client";
-import { useResourceMutation } from "../../api/queries";
+import { useInspectionRecordFilterOptions, useResourceMutation } from "../../api/queries";
 import PageHeader from "../../components/PageHeader";
 import PaginationFooter from "../../components/PaginationFooter";
 import { PAGE_SIZE_OPTIONS, usePagedList } from "../../utils/usePagedList";
@@ -17,11 +17,21 @@ const FILTER_KEYS: (keyof InspectionRecordParams & string)[] = [
   "inspectionId",
   "tag",
   "installationCode",
+  "inspectionTypes",
+  "robotNames",
+  "minCreationTime",
+  "maxCreationTime",
+];
+
+const ARRAY_FILTER_KEYS: readonly (keyof InspectionRecordParams & string)[] = [
+  "inspectionTypes",
+  "robotNames",
 ];
 
 export default function InspectionRecordsPage() {
   const navigate = useNavigate();
   const deleteMutation = useResourceMutation(deleteInspectionRecord, "delete");
+  const filterOptions = useInspectionRecordFilterOptions();
   const {
     response,
     loading,
@@ -38,7 +48,8 @@ export default function InspectionRecordsPage() {
     "inspection-records",
     "inspectionRecords.pageSize",
     FILTER_KEYS,
-    getInspectionRecords
+    getInspectionRecords,
+    ARRAY_FILTER_KEYS
   );
 
   const items = response?.items ?? [];
@@ -63,7 +74,14 @@ export default function InspectionRecordsPage() {
         onClick: () => navigate("/inspection-records/new"),
       }}
     >
-      <InspectionRecordFilters filters={filters} setFilters={setFilters} />
+      <InspectionRecordFilters
+        filters={filters}
+        setFilters={setFilters}
+        inspectionTypes={filterOptions.data?.inspectionTypes ?? []}
+        robotNames={filterOptions.data?.robotNames ?? []}
+        filterOptionsLoading={filterOptions.isPending}
+        filterOptionsError={filterOptions.error}
+      />
 
       {error && (
         <ErrorText variant="body_short" style={{ marginBottom: "1rem" }}>

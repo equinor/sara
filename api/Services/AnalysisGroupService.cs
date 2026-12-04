@@ -20,6 +20,8 @@ public class AnalysisGroupParameters
     public int PageSize { get; set; } = 25;
     public string? GroupId { get; set; }
     public AnalysisGroupStatus? Status { get; set; }
+    public DateTime? TimeoutSince { get; set; }
+    public DateTime? TimeoutUntil { get; set; }
 }
 
 public class AnalysisGroupService(SaraDbContext context, InstallationAccess access)
@@ -50,6 +52,12 @@ public class AnalysisGroupService(SaraDbContext context, InstallationAccess acce
 
         if (parameters.Status is { } status)
             query = query.Where(g => g.Status == status);
+
+        if (parameters.TimeoutSince is { } timeoutSince)
+            query = query.Where(g => g.TimeoutAt >= timeoutSince.ToUniversalTime());
+
+        if (parameters.TimeoutUntil is { } timeoutUntil)
+            query = query.Where(g => g.TimeoutAt <= timeoutUntil.ToUniversalTime());
 
         query = query.OrderByDescending(g => g.Id);
 

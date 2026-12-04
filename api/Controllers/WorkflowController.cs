@@ -21,6 +21,15 @@ public class WorkflowController(
         [FromQuery] WorkflowParameters parameters
     )
     {
+        if (
+            parameters.StartedSince is { } startedSince
+            && parameters.StartedUntil is { } startedUntil
+            && startedSince.ToUniversalTime() > startedUntil.ToUniversalTime()
+        )
+        {
+            return BadRequest("StartedSince must be earlier than or equal to StartedUntil");
+        }
+
         try
         {
             var page = await service.GetWorkflows(parameters);

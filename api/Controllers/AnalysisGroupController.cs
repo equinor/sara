@@ -20,6 +20,15 @@ public class AnalysisGroupController(
         [FromQuery] AnalysisGroupParameters parameters
     )
     {
+        if (
+            parameters.TimeoutSince is { } timeoutSince
+            && parameters.TimeoutUntil is { } timeoutUntil
+            && timeoutSince.ToUniversalTime() > timeoutUntil.ToUniversalTime()
+        )
+        {
+            return BadRequest("TimeoutSince must be earlier than or equal to TimeoutUntil");
+        }
+
         try
         {
             var page = await service.GetGroups(parameters);

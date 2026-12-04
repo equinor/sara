@@ -32,6 +32,15 @@ public class InspectionRecordController(
         [FromQuery] InspectionRecordParameters parameters
     )
     {
+        if (
+            parameters.MinCreationTime is { } minCreationTime
+            && parameters.MaxCreationTime is { } maxCreationTime
+            && minCreationTime.ToUniversalTime() > maxCreationTime.ToUniversalTime()
+        )
+        {
+            return BadRequest("MinCreationTime must be earlier than or equal to MaxCreationTime");
+        }
+
         try
         {
             var page = await inspectionRecordService.GetInspectionRecords(parameters);
@@ -53,9 +62,30 @@ public class InspectionRecordController(
                 }
             );
         }
-        catch (Exception e)
+        catch (Exception e) when (e is not InstallationAccessException)
         {
             logger.LogError(e, "Error during GET of inspection records");
+            throw;
+        }
+    }
+
+    [HttpGet]
+    [Authorize(Policy = InstallationAccess.ObserverPolicy)]
+    [Route("filter-options")]
+    [ProducesResponseType(typeof(InspectionRecordFilterOptions), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    public async Task<ActionResult<InspectionRecordFilterOptions>> GetFilterOptions()
+    {
+        try
+        {
+            var options = await inspectionRecordService.GetFilterOptions();
+            return Ok(options);
+        }
+        catch (Exception e) when (e is not InstallationAccessException)
+        {
+            logger.LogError(e, "Error during GET of inspection record filter options");
             throw;
         }
     }

@@ -304,23 +304,38 @@ export interface ReferencePolygonMetadataInput {
 
 // --- Inspection Records ---
 
+export interface InspectionRecordFilterOptions {
+  inspectionTypes: string[];
+  robotNames: string[];
+}
+
 export interface InspectionRecordParams {
   inspectionId?: string;
   tag?: string;
   installationCode?: string;
+  inspectionTypes?: string[];
+  robotNames?: string[];
+  minCreationTime?: string;
+  maxCreationTime?: string;
 }
 
 function pagedQuery(
   pageNumber: number,
   pageSize: number,
-  extra: Record<string, string | undefined> = {}
+  extra: Record<string, string | string[] | undefined> = {}
 ): string {
   const params = new URLSearchParams({
     PageNumber: String(pageNumber),
     PageSize: String(pageSize),
   });
   for (const [k, v] of Object.entries(extra)) {
-    if (v != null && v !== "") params.set(k, v);
+    if (Array.isArray(v)) {
+      for (const item of v) {
+        if (item !== "") params.append(k, item);
+      }
+    } else if (v != null && v !== "") {
+      params.set(k, v);
+    }
   }
   return params.toString();
 }
@@ -335,8 +350,18 @@ export async function getInspectionRecords(
     InspectionId: filters.inspectionId,
     Tag: filters.tag,
     InstallationCode: filters.installationCode,
+    InspectionTypes: filters.inspectionTypes,
+    RobotNames: filters.robotNames,
+    MinCreationTime: filters.minCreationTime,
+    MaxCreationTime: filters.maxCreationTime,
   });
   return apiFetch(apiUrl(`/api/inspection-record?${q}`), { signal });
+}
+
+export async function getInspectionRecordFilterOptions(
+  signal?: AbortSignal
+): Promise<InspectionRecordFilterOptions> {
+  return apiFetch(apiUrl("/api/inspection-record/filter-options"), { signal });
 }
 
 export async function getInspectionRecord(id: string, signal?: AbortSignal): Promise<InspectionRecord> {
@@ -377,6 +402,8 @@ export interface AnalysisParams {
   name?: string;
   analysisGroupId?: string;
   inspectionRecordId?: string;
+  createdSince?: string;
+  createdUntil?: string;
 }
 
 export async function getAnalyses(
@@ -386,9 +413,11 @@ export async function getAnalyses(
   signal?: AbortSignal
 ): Promise<PagedResponse<Analysis>> {
   const q = pagedQuery(pageNumber, pageSize, {
-    Name: filters.name,
+    AnalysisType: filters.name,
     AnalysisGroupId: filters.analysisGroupId,
     InspectionRecordId: filters.inspectionRecordId,
+    CreatedSince: filters.createdSince,
+    CreatedUntil: filters.createdUntil,
   });
   return apiFetch(apiUrl(`/api/analysis?${q}`), { signal });
 }
@@ -414,6 +443,8 @@ export async function deleteAnalysis(id: string): Promise<void> {
 export interface AnalysisGroupParams {
   groupId?: string;
   status?: AnalysisGroupStatus;
+  timeoutSince?: string;
+  timeoutUntil?: string;
 }
 
 export async function getAnalysisGroups(
@@ -425,6 +456,8 @@ export async function getAnalysisGroups(
   const q = pagedQuery(pageNumber, pageSize, {
     GroupId: filters.groupId,
     Status: filters.status,
+    TimeoutSince: filters.timeoutSince,
+    TimeoutUntil: filters.timeoutUntil,
   });
   return apiFetch(apiUrl(`/api/analysis-group?${q}`), { signal });
 }
@@ -533,6 +566,7 @@ export interface WorkflowParams {
   status?: WorkflowStatus;
   analysisRunId?: string;
   startedSince?: string;
+  startedUntil?: string;
 }
 
 export async function getWorkflows(
@@ -546,6 +580,7 @@ export async function getWorkflows(
     Status: filters.status,
     AnalysisRunId: filters.analysisRunId,
     StartedSince: filters.startedSince,
+    StartedUntil: filters.startedUntil,
   });
   return apiFetch(apiUrl(`/api/workflow?${q}`), { signal });
 }

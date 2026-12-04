@@ -25,6 +25,8 @@ public class AnalysisParameters
     public string? AnalysisType { get; set; }
     public Guid? AnalysisGroupId { get; set; }
     public Guid? InspectionRecordId { get; set; }
+    public DateTime? CreatedSince { get; set; }
+    public DateTime? CreatedUntil { get; set; }
 }
 
 public class AnalysisService(
@@ -82,6 +84,12 @@ public class AnalysisService(
             );
             query = query.Where(a => a.InspectionRecords.Any(r => r.Id == recordId));
         }
+
+        if (parameters.CreatedSince is { } createdSince)
+            query = query.Where(a => a.CreatedAt >= createdSince.ToUniversalTime());
+
+        if (parameters.CreatedUntil is { } createdUntil)
+            query = query.Where(a => a.CreatedAt <= createdUntil.ToUniversalTime());
 
         query = query.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id);
 

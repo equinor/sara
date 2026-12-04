@@ -35,6 +35,8 @@ public interface IInspectionRecordService
 
     public Task<List<string>> GetStidTags(InspectionRecordStidParameters parameters);
 
+    public Task<InspectionRecordFilterOptions> GetFilterOptions();
+
     public Task<PagedList<InspectionRecord>> GetInspectionRecordsBySourceAnalysisType(
         AnalysisTypeEnum sourceAnalysisType,
         int pageNumber,
@@ -60,13 +62,18 @@ public class InspectionRecordStidParameters
     public List<AnalysisTypeEnum>? AnalysisTypes { get; set; } = [];
 }
 
+public record InspectionRecordFilterOptions(List<string> InspectionTypes, List<string> RobotNames);
+
 public class InspectionRecordParameters
 {
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 25;
+    public string? InspectionId { get; set; }
     public List<string>? InspectionIds { get; set; }
     public string? Tag { get; set; }
     public string? InstallationCode { get; set; }
+    public List<string>? InspectionTypes { get; set; }
+    public List<string>? RobotNames { get; set; }
     public DateTime? MinCreationTime { get; set; }
     public DateTime? MaxCreationTime { get; set; }
     public List<AnalysisTypeEnum>? AnalysisTypes { get; set; } = [];
@@ -582,6 +589,12 @@ public class InspectionRecordService(
     {
         var query = GetRecords(AccessLevel.Observer);
 
+        if (!string.IsNullOrWhiteSpace(parameters.InspectionId))
+        {
+            var inspectionId = parameters.InspectionId.ToLower();
+            query = query.Where(ir => ir.InspectionId.ToLower().Contains(inspectionId));
+        }
+
         if (parameters.InspectionIds != null && parameters.InspectionIds.Count > 0)
             query = query.Where(ir =>
                 parameters
@@ -599,11 +612,23 @@ public class InspectionRecordService(
                 ir.InstallationCode.ToLower().Contains(parameters.InstallationCode.ToLower())
             );
 
-        if (parameters.MinCreationTime != null)
-            query = query.Where(ir => ir.CreatedAt > parameters.MinCreationTime);
+        var inspectionTypes = NormalizeFilterValues(parameters.InspectionTypes);
+        if (inspectionTypes.Count > 0)
+            query = query.Where(ir =>
+                ir.InspectionType != null && inspectionTypes.Contains(ir.InspectionType.ToLower())
+            );
 
-        if (parameters.MaxCreationTime != null)
-            query = query.Where(ir => ir.CreatedAt < parameters.MaxCreationTime);
+        var robotNames = NormalizeFilterValues(parameters.RobotNames);
+        if (robotNames.Count > 0)
+            query = query.Where(ir =>
+                ir.RobotName != null && robotNames.Contains(ir.RobotName.ToLower())
+            );
+
+        if (parameters.MinCreationTime is { } minCreationTime)
+            query = query.Where(ir => ir.CreatedAt >= minCreationTime.ToUniversalTime());
+
+        if (parameters.MaxCreationTime is { } maxCreationTime)
+            query = query.Where(ir => ir.CreatedAt <= maxCreationTime.ToUniversalTime());
 
         if (parameters.AnalysisTypes != null && parameters.AnalysisTypes.Count > 0)
         {
@@ -630,6 +655,35 @@ public class InspectionRecordService(
             parameters.PageSize
         );
     }
+
+    public async Task<InspectionRecordFilterOptions> GetFilterOptions()
+    {
+        var records = access.Filter(context.InspectionRecords, AccessLevel.Observer).AsNoTracking();
+
+        var inspectionTypes = await records
+            .Where(ir => ir.InspectionType != null && ir.InspectionType != "")
+            .Select(ir => ir.InspectionType!)
+            .Distinct()
+            .OrderBy(t => t)
+            .ToListAsync();
+
+        var robotNames = await records
+            .Where(ir => ir.RobotName != null && ir.RobotName != "")
+            .Select(ir => ir.RobotName!)
+            .Distinct()
+            .OrderBy(r => r)
+            .ToListAsync();
+
+        return new InspectionRecordFilterOptions(inspectionTypes, robotNames);
+    }
+
+    private static List<string> NormalizeFilterValues(List<string>? values) =>
+        values
+            ?.Where(v => !string.IsNullOrWhiteSpace(v))
+            .Select(v => v.Trim().ToLower())
+            .Distinct()
+            .ToList()
+        ?? [];
 
     public async Task<List<string>> GetStidTags(InspectionRecordStidParameters parameters)
     {

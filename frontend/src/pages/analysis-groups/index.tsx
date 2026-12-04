@@ -1,12 +1,11 @@
 import { useNavigate } from "react-router";
 import { Button, Table } from "@equinor/eds-core-react";
-import { ErrorText, FilterBar, FilterSearch, FilterSelect, TableScroller } from "../../components/Styles";
+import { ErrorText, TableScroller } from "../../components/Styles";
 import {
   deleteAnalysisGroup,
   getAnalysisGroups,
   type AnalysisGroup,
   type AnalysisGroupParams,
-  type AnalysisGroupStatus,
 } from "../../api/client";
 import { useResourceMutation } from "../../api/queries";
 import IdCell from "../../components/IdCell";
@@ -15,9 +14,14 @@ import PaginationFooter from "../../components/PaginationFooter";
 import StatusChip from "../../components/StatusChip";
 import TableSkeleton from "../../components/TableSkeleton";
 import { PAGE_SIZE_OPTIONS, usePagedList } from "../../utils/usePagedList";
+import AnalysisGroupsFilters from "./analysis-groups-components/AnalysisGroupsFilters";
 
-const FILTER_KEYS: (keyof AnalysisGroupParams & string)[] = ["groupId", "status"];
-const STATUSES: AnalysisGroupStatus[] = ["Pending", "Complete", "TimedOut"];
+const FILTER_KEYS: (keyof AnalysisGroupParams & string)[] = [
+  "groupId",
+  "status",
+  "timeoutSince",
+  "timeoutUntil",
+];
 
 export default function AnalysisGroupsPage() {
   const navigate = useNavigate();
@@ -55,30 +59,7 @@ export default function AnalysisGroupsPage() {
 
   return (
     <PageHeader title="Analysis Groups" loading={loading} onRefresh={refetch}>
-      <FilterBar>
-        <FilterSearch
-          id="analysis-groups-group-id"
-          label="Group ID"
-          placeholder="Group ID"
-          value={filters.groupId ?? ""}
-          onChange={(e) => setFilters({ groupId: (e.target as HTMLInputElement).value })}
-        />
-        <FilterSelect
-          id="analysis-groups-status"
-          label="Status"
-          value={filters.status ?? ""}
-          onChange={(e) =>
-            setFilters({ status: (e.target.value || undefined) as AnalysisGroupStatus | undefined })
-          }
-        >
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </FilterSelect>
-      </FilterBar>
+      <AnalysisGroupsFilters filters={filters} setFilters={setFilters} />
 
       {error && (
         <ErrorText variant="body_short" style={{ marginBottom: "1rem" }}>

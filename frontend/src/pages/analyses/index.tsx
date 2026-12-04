@@ -17,6 +17,8 @@ const FILTER_KEYS: (keyof AnalysisParams & string)[] = [
   "name",
   "analysisGroupId",
   "inspectionRecordId",
+  "createdSince",
+  "createdUntil",
 ];
 
 export default function AnalysesPage() {

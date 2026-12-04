@@ -36,6 +36,7 @@ export default function InspectionRecordsTable({
             <Table.Cell>ID</Table.Cell>
             <Table.Cell>Inspection ID</Table.Cell>
             <Table.Cell>Installation</Table.Cell>
+            <Table.Cell>Robot</Table.Cell>
             <Table.Cell>Tag</Table.Cell>
             <Table.Cell>Type</Table.Cell>
             <Table.Cell>Created</Table.Cell>
@@ -47,10 +48,10 @@ export default function InspectionRecordsTable({
         </Table.Head>
         <Table.Body>
           {initialLoading ? (
-            <TableSkeleton columns={10} rows={pageSize} />
+            <TableSkeleton columns={11} rows={pageSize} />
           ) : items.length === 0 ? (
             <Table.Row>
-              <Table.Cell colSpan={10}>
+              <Table.Cell colSpan={11}>
                 <Typography variant="body_short">No inspection records.</Typography>
               </Table.Cell>
             </Table.Row>
@@ -66,8 +67,11 @@ export default function InspectionRecordsTable({
                   <Table.Cell>
                     <IdCell id={rec.id} />
                   </Table.Cell>
-                  <Table.Cell>{rec.inspectionId}</Table.Cell>
+                  <Table.Cell>
+                    <IdCell id={rec.inspectionId} />
+                  </Table.Cell>
                   <Table.Cell>{rec.installationCode}</Table.Cell>
+                  <Table.Cell>{rec.robotName ?? "–"}</Table.Cell>
                   <Table.Cell>{rec.tag ?? "–"}</Table.Cell>
                   <Table.Cell>{rec.inspectionType ?? "–"}</Table.Cell>
                   <Table.Cell>{new Date(rec.createdAt).toLocaleString()}</Table.Cell>

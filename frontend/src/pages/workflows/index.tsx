@@ -17,6 +17,8 @@ const FILTER_KEYS: (keyof WorkflowParams & string)[] = [
   "workflowType",
   "status",
   "analysisRunId",
+  "startedSince",
+  "startedUntil",
 ];
 
 export default function WorkflowsPage() {

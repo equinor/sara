@@ -22,6 +22,8 @@ function readStoredPageSize(key: string): number {
  * URL-backed pagination + filter state, paired with a data fetcher.
  * `filterKeys` are the URL query params that count as filters.
  */
+const EMPTY_ARRAY_KEYS: readonly string[] = [];
+
 export function usePagedList<T, F extends object>(
   resource: PagedResource,
   storageKey: string,
@@ -31,9 +33,14 @@ export function usePagedList<T, F extends object>(
     pageSize: number,
     filters: F,
     signal?: AbortSignal
-  ) => Promise<PagedResponse<T>>
+  ) => Promise<PagedResponse<T>>,
+  arrayFilterKeys?: readonly (keyof F & string)[]
 ) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const arrayKeySet = useMemo(
+    () => new Set<string>(arrayFilterKeys ?? EMPTY_ARRAY_KEYS),
+    [arrayFilterKeys]
+  );
 
   const pageNumber = useMemo(() => {
     const n = Number(searchParams.get("page"));
@@ -47,12 +54,17 @@ export function usePagedList<T, F extends object>(
   }, [searchParams, storageKey]);
 
   const filters = useMemo<F>(() => {
-    const obj = {} as Record<string, string | undefined>;
+    const obj = {} as Record<string, string | string[] | undefined>;
     for (const key of filterKeys) {
-      obj[key] = searchParams.get(key) || undefined;
+      if (arrayKeySet.has(key)) {
+        const values = searchParams.getAll(key).filter(Boolean);
+        obj[key] = values.length > 0 ? values : undefined;
+      } else {
+        obj[key] = searchParams.get(key) || undefined;
+      }
     }
     return obj as F;
-  }, [searchParams, filterKeys]);
+  }, [searchParams, filterKeys, arrayKeySet]);
 
   const query = useQuery({
     queryKey: [...pagedListsKey, resource, { pageNumber, pageSize, filters }],
@@ -104,8 +116,14 @@ export function usePagedList<T, F extends object>(
       for (const key of filterKeys) {
         if (!Object.prototype.hasOwnProperty.call(next, key)) continue;
         const v = next[key];
-        if (v == null || v === "") url.delete(key);
-        else url.set(key, String(v));
+        url.delete(key);
+        if (Array.isArray(v)) {
+          for (const item of v) {
+            if (item != null && item !== "") url.append(key, String(item));
+          }
+        } else if (v != null && v !== "") {
+          url.set(key, String(v));
+        }
       }
       url.set("page", "1");
       setSearchParams(url);
