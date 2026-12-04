@@ -135,6 +135,45 @@ export interface BenchmarkPerImageColumn {
 
 export type BenchmarkCellValue = string | number | boolean | null | undefined;
 
+export interface BenchmarkFilterPreset {
+  label: string;
+  min?: number | null;
+  max?: number | null;
+}
+
+export interface BenchmarkFilterDefinition {
+  key: string;
+  label: string;
+  type: "categorical" | "numeric_range" | string;
+  scope: "image" | "instance" | string;
+  format?: BenchmarkMetricFormat | null;
+  presets?: BenchmarkFilterPreset[] | null;
+}
+
+export interface BenchmarkChartBucket {
+  label: string;
+  min?: number | null;
+  max?: number | null;
+}
+
+export interface BenchmarkChartDefinition {
+  id: string;
+  title: string;
+  label?: string | null;
+  type: "grouped_bar" | "histogram" | string;
+  attribute: string;
+  scope: "image" | "instance" | string;
+  format?: BenchmarkMetricFormat | null;
+  buckets?: BenchmarkChartBucket[] | null;
+}
+
+export interface BenchmarkInstanceResult {
+  id: number;
+  covered: boolean;
+  attributes?: Record<string, BenchmarkCellValue> | null;
+  values?: Record<string, BenchmarkCellValue> | null;
+}
+
 export interface BenchmarkImageResult {
   image_id: number;
   file_name: string;
@@ -144,11 +183,15 @@ export interface BenchmarkImageResult {
   missed: boolean;
   false_positive: boolean;
   values: Record<string, BenchmarkCellValue>;
+  attributes?: Record<string, BenchmarkCellValue> | null;
+  instances?: BenchmarkInstanceResult[] | null;
 }
 
 export interface BenchmarkPerImageTable {
   columns: BenchmarkPerImageColumn[];
   items: BenchmarkImageResult[];
+  filters?: BenchmarkFilterDefinition[] | null;
+  charts?: BenchmarkChartDefinition[] | null;
 }
 
 export interface BenchmarkRunDetail {
@@ -197,6 +240,8 @@ export interface BenchmarkImageComparison {
   groundTruth: BenchmarkCocoAnnotation[];
   predictions: BenchmarkCocoAnnotation[];
   reference?: BenchmarkReferenceImage | null;
+  videoName?: string | null;
+  frameIndex?: number | null;
 }
 
 const ACTIVE_PHASES = new Set(["Pending", "Running", ""]);

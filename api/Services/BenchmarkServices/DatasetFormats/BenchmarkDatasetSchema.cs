@@ -6,10 +6,11 @@ namespace api.Services.BenchmarkServices.DatasetFormats;
 public static class BenchmarkDatasetFormat
 {
     public const string Coco = "coco";
+    public const string Kwcoco = "kwcoco";
     public const string Thermal = "thermal";
 
     private static readonly HashSet<string> SupportedFormats = new(
-        [Coco, Thermal],
+        [Coco, Kwcoco, Thermal],
         StringComparer.OrdinalIgnoreCase
     );
 

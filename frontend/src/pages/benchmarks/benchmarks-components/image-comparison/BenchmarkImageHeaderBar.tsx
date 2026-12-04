@@ -27,6 +27,8 @@ interface BenchmarkImageHeaderBarProps {
   runId: string;
   columns: BenchmarkPerImageColumn[];
   summary?: BenchmarkImageResult | null;
+  videoName?: string | null;
+  frameIndex?: number | null;
   hasPrev: boolean;
   hasNext: boolean;
   onBack: () => void;
@@ -38,20 +40,29 @@ export default function BenchmarkImageHeaderBar({
   runId,
   columns,
   summary,
+  videoName,
+  frameIndex,
   hasPrev,
   hasNext,
   onBack,
   onPrev,
   onNext,
 }: BenchmarkImageHeaderBarProps) {
-  const summaryText = summary
-    ? [
-        ...columns.map(
-          (col) => `${col.label}: ${formatMetricValue(summary.values[col.key], col.format)}`
-        ),
-        ...(summary.false_positive ? ["FP"] : []),
-      ].join(" · ")
-    : "";
+  const videoParts = [
+    ...(videoName ? [`Video: ${videoName}`] : []),
+    ...(frameIndex !== null && frameIndex !== undefined ? [`Frame ${frameIndex}`] : []),
+  ];
+  const summaryText = [
+    ...videoParts,
+    ...(summary
+      ? [
+          ...columns.map(
+            (col) => `${col.label}: ${formatMetricValue(summary.values[col.key], col.format)}`
+          ),
+          ...(summary.false_positive ? ["FP"] : []),
+        ]
+      : []),
+  ].join(" · ");
 
   return (
     <HeaderBar>

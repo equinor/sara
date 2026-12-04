@@ -124,6 +124,44 @@ public record BenchmarkPerImageColumnDto(
     [property: JsonPropertyName("format")] string Format
 );
 
+public record BenchmarkFilterPresetDto(
+    [property: JsonPropertyName("label")] string Label,
+    [property: JsonPropertyName("min")] double? Min,
+    [property: JsonPropertyName("max")] double? Max
+);
+
+public record BenchmarkFilterDefinitionDto(
+    [property: JsonPropertyName("key")] string Key,
+    [property: JsonPropertyName("label")] string Label,
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("scope")] string Scope,
+    [property: JsonPropertyName("format")] string? Format = null,
+    [property: JsonPropertyName("presets")] IReadOnlyList<BenchmarkFilterPresetDto>? Presets = null
+);
+
+public record BenchmarkChartBucketDto(
+    [property: JsonPropertyName("label")] string Label,
+    [property: JsonPropertyName("min")] double? Min,
+    [property: JsonPropertyName("max")] double? Max
+);
+
+public record BenchmarkChartDefinitionDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("attribute")] string Attribute,
+    [property: JsonPropertyName("scope")] string Scope,
+    [property: JsonPropertyName("format")] string? Format = null,
+    [property: JsonPropertyName("buckets")] IReadOnlyList<BenchmarkChartBucketDto>? Buckets = null
+);
+
+public record BenchmarkInstanceResultDto(
+    [property: JsonPropertyName("id")] int Id,
+    [property: JsonPropertyName("covered")] bool Covered,
+    [property: JsonPropertyName("attributes")] Dictionary<string, JsonElement?>? Attributes = null,
+    [property: JsonPropertyName("values")] Dictionary<string, JsonElement?>? Values = null
+);
+
 public record BenchmarkImageResultDto(
     [property: JsonPropertyName("image_id")] int ImageId,
     [property: JsonPropertyName("file_name")] string FileName,
@@ -132,12 +170,18 @@ public record BenchmarkImageResultDto(
     [property: JsonPropertyName("passed")] bool Passed,
     [property: JsonPropertyName("missed")] bool Missed,
     [property: JsonPropertyName("false_positive")] bool FalsePositive,
-    [property: JsonPropertyName("values")] Dictionary<string, JsonElement?> Values
+    [property: JsonPropertyName("values")] Dictionary<string, JsonElement?> Values,
+    [property: JsonPropertyName("attributes")] Dictionary<string, JsonElement?>? Attributes = null,
+    [property: JsonPropertyName("instances")]
+        IReadOnlyList<BenchmarkInstanceResultDto>? Instances = null
 );
 
 public record BenchmarkPerImageTableDto(
     [property: JsonPropertyName("columns")] IReadOnlyList<BenchmarkPerImageColumnDto> Columns,
-    [property: JsonPropertyName("items")] IReadOnlyList<BenchmarkImageResultDto> Items
+    [property: JsonPropertyName("items")] IReadOnlyList<BenchmarkImageResultDto> Items,
+    [property: JsonPropertyName("filters")]
+        IReadOnlyList<BenchmarkFilterDefinitionDto>? Filters = null,
+    [property: JsonPropertyName("charts")] IReadOnlyList<BenchmarkChartDefinitionDto>? Charts = null
 );
 
 public record BenchmarkRunDetailDto(
@@ -178,5 +222,7 @@ public record BenchmarkImageComparisonDto(
     BenchmarkImageResultDto? Summary,
     IReadOnlyList<BenchmarkCocoAnnotationDto> GroundTruth,
     IReadOnlyList<BenchmarkCocoAnnotationDto> Predictions,
-    BenchmarkReferenceImageDto? Reference = null
+    BenchmarkReferenceImageDto? Reference = null,
+    string? VideoName = null,
+    int? FrameIndex = null
 );

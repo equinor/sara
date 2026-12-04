@@ -4,10 +4,21 @@ using api.Controllers.Models;
 
 namespace api.Services.BenchmarkServices.DatasetFormats;
 
-public record CocoImageEntry(int Id, string FileName, int Width, int Height);
+public record CocoVideoEntry(int Id, string Name, int? Width = null, int? Height = null);
+
+public record CocoImageEntry(
+    int Id,
+    string FileName,
+    int Width,
+    int Height,
+    int? VideoId = null,
+    string? VideoName = null,
+    int? FrameIndex = null
+);
 
 public sealed class BenchmarkCocoIndex
 {
+    public IReadOnlyDictionary<int, CocoVideoEntry> Videos { get; }
     public IReadOnlyDictionary<int, CocoImageEntry> Images { get; }
     public IReadOnlyDictionary<
         int,
@@ -15,10 +26,12 @@ public sealed class BenchmarkCocoIndex
     > AnnotationsByImage { get; }
 
     private BenchmarkCocoIndex(
+        Dictionary<int, CocoVideoEntry> videos,
         Dictionary<int, CocoImageEntry> images,
         Dictionary<int, IReadOnlyList<BenchmarkCocoAnnotationDto>> annotationsByImage
     )
     {
+        Videos = videos;
         Images = images;
         AnnotationsByImage = annotationsByImage;
     }
@@ -37,9 +50,29 @@ public sealed class BenchmarkCocoIndex
         ) ?? throw new JsonException("COCO dataset JSON was null.");
 
         var categories = raw.Categories.ToDictionary(c => c.Id, c => c.Name);
+        var videos = (raw.Videos ?? []).ToDictionary(
+            v => v.Id,
+            v => new CocoVideoEntry(v.Id, v.Name, v.Width, v.Height)
+        );
         var images = raw.Images.ToDictionary(
             img => img.Id,
-            img => new CocoImageEntry(img.Id, img.FileName, img.Width, img.Height)
+            img =>
+            {
+                string? videoName = null;
+                if (img.VideoId.HasValue && videos.TryGetValue(img.VideoId.Value, out var video))
+                {
+                    videoName = video.Name;
+                }
+                return new CocoImageEntry(
+                    img.Id,
+                    img.FileName,
+                    img.Width,
+                    img.Height,
+                    img.VideoId,
+                    videoName,
+                    img.FrameIndex
+                );
+            }
         );
 
         var grouped = new Dictionary<int, List<BenchmarkCocoAnnotationDto>>();
@@ -69,6 +102,7 @@ public sealed class BenchmarkCocoIndex
         }
 
         return new BenchmarkCocoIndex(
+            videos,
             images,
             grouped.ToDictionary(
                 kvp => kvp.Key,
@@ -79,6 +113,9 @@ public sealed class BenchmarkCocoIndex
 
     private sealed class RawCocoDataset
     {
+        [JsonPropertyName("videos")]
+        public List<RawCocoVideo>? Videos { get; set; }
+
         [JsonPropertyName("categories")]
         public List<RawCocoCategory> Categories { get; set; } = [];
 
@@ -87,6 +124,21 @@ public sealed class BenchmarkCocoIndex
 
         [JsonPropertyName("annotations")]
         public List<RawCocoAnnotation> Annotations { get; set; } = [];
+    }
+
+    private sealed class RawCocoVideo
+    {
+        [JsonPropertyName("id")]
+        public int Id { get; set; }
+
+        [JsonPropertyName("name")]
+        public string Name { get; set; } = "";
+
+        [JsonPropertyName("width")]
+        public int? Width { get; set; }
+
+        [JsonPropertyName("height")]
+        public int? Height { get; set; }
     }
 
     private sealed class RawCocoCategory
@@ -111,6 +163,12 @@ public sealed class BenchmarkCocoIndex
 
         [JsonPropertyName("height")]
         public int Height { get; set; }
+
+        [JsonPropertyName("video_id")]
+        public int? VideoId { get; set; }
+
+        [JsonPropertyName("frame_index")]
+        public int? FrameIndex { get; set; }
     }
 
     private sealed class RawCocoAnnotation

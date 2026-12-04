@@ -1,5 +1,7 @@
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { Button, Typography } from "@equinor/eds-core-react";
+import styled from "styled-components";
 import {
   useBenchmarkDatasets,
   useBenchmarkRunDetail,
@@ -11,15 +13,44 @@ import {
   benchmarkProjectPath,
   benchmarkRunDetailPath,
 } from "./benchmarks-components/benchmarkFormatting";
+import BenchmarkChartsPanel from "./benchmarks-components/run-detail/BenchmarkChartsPanel";
 import BenchmarkConfusionMatrixPanel from "./benchmarks-components/run-detail/BenchmarkConfusionMatrixPanel";
+import {
+  applyBenchmarkFilters,
+  EMPTY_FILTER_STATE,
+  recomputeFilteredMetrics,
+  type BenchmarkFilterState,
+} from "./benchmarks-components/run-detail/benchmarkFilterEngine";
+import BenchmarkFilterPanel from "./benchmarks-components/run-detail/BenchmarkFilterPanel";
+import BenchmarkGroupByPanel from "./benchmarks-components/run-detail/BenchmarkGroupByPanel";
 import BenchmarkPerImageTable from "./benchmarks-components/run-detail/BenchmarkPerImageTable";
 import BenchmarkRunMetadataPanel from "./benchmarks-components/run-detail/BenchmarkRunMetadataPanel";
 import BenchmarkRunSummaryCards from "./benchmarks-components/run-detail/BenchmarkRunSummaryCards";
+
+const ControlsRow = styled.div<{ $hasTwoColumns: boolean }>`
+  display: grid;
+  grid-template-columns: ${(p) =>
+    p.$hasTwoColumns ? "minmax(0, 2fr) minmax(240px, 1fr)" : "1fr"};
+  gap: 1rem;
+  margin-bottom: 1rem;
+  align-items: stretch;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+`;
 
 export default function BenchmarkDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { datasetId = "", version = "", split = "", runId = "" } = useParams();
+  const [filterState, setFilterState] = useState<BenchmarkFilterState>(EMPTY_FILTER_STATE);
+  const [groupByChartId, setGroupByChartId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFilterState(EMPTY_FILTER_STATE);
+    setGroupByChartId(null);
+  }, [datasetId, version, split, runId]);
 
   const datasetsQuery = useBenchmarkDatasets();
   const detailQuery = useBenchmarkRunDetail(datasetId, version, split, runId);
@@ -28,7 +59,24 @@ export default function BenchmarkDetailPage() {
     datasetsQuery.data?.find((d) => d.id.toLowerCase() === datasetId.toLowerCase())
       ?.label ?? datasetId;
 
-  const evalEntries = Object.entries(detail?.metrics?.evaluations ?? {});
+  const allItems = detail?.perImage?.items ?? [];
+  const filters = detail?.perImage?.filters ?? [];
+  const charts = detail?.perImage?.charts ?? [];
+  const activeChart = charts.find((c) => c.id === groupByChartId) ?? null;
+  const showFilters = Boolean(detail?.perImage && filters.length > 0);
+  const showGroupBy = Boolean(detail?.perImage && charts.length > 0);
+
+  const filteredResult = useMemo(
+    () => applyBenchmarkFilters(allItems, filters, filterState),
+    [allItems, filters, filterState]
+  );
+
+  const effectiveMetrics = useMemo(() => {
+    if (!detail?.metrics) return null;
+    return recomputeFilteredMetrics(detail.metrics, filteredResult);
+  }, [detail?.metrics, filteredResult]);
+
+  const evalEntries = Object.entries(effectiveMetrics?.evaluations ?? {});
 
   const handleSelectImage = (imageId: number) => {
     navigate(
@@ -64,10 +112,51 @@ export default function BenchmarkDetailPage() {
         </ErrorText>
       )}
 
-      {detail?.run && detail?.metrics && (
+      {(showFilters || showGroupBy) && (
+        <ControlsRow $hasTwoColumns={showFilters && showGroupBy}>
+          {showFilters && (
+            <BenchmarkFilterPanel
+              filters={filters}
+              allItems={allItems}
+              filteredItemCount={filteredResult.items.length}
+              matchingInstanceCount={filteredResult.matchingInstances.length}
+              totalInstanceCount={filteredResult.totalInstances}
+              state={filterState}
+              onChange={setFilterState}
+            />
+          )}
+          {showGroupBy && (
+            <BenchmarkGroupByPanel
+              charts={charts}
+              filters={filters}
+              selectedChartId={groupByChartId}
+              onChange={setGroupByChartId}
+            />
+          )}
+        </ControlsRow>
+      )}
+
+      {detail?.run && effectiveMetrics && (
+        <BenchmarkRunSummaryCards metrics={effectiveMetrics} />
+      )}
+
+      {activeChart && (
+        <BenchmarkChartsPanel
+          chart={activeChart}
+          filters={filters}
+          filteredItems={filteredResult.items}
+          matchingInstances={filteredResult.matchingInstances}
+          filterState={filterState}
+          onFilterChange={setFilterState}
+        />
+      )}
+
+      {detail?.run && effectiveMetrics && (
+        <BenchmarkRunMetadataPanel run={detail.run} />
+      )}
+
+      {detail?.run && effectiveMetrics && (
         <>
-          <BenchmarkRunSummaryCards metrics={detail.metrics} />
-          <BenchmarkRunMetadataPanel run={detail.run} />
           {evalEntries.map(([name, evaluation]) => (
             <BenchmarkConfusionMatrixPanel
               key={name}
@@ -81,7 +170,7 @@ export default function BenchmarkDetailPage() {
       {detail?.perImage ? (
         <BenchmarkPerImageTable
           columns={detail.perImage.columns}
-          items={detail.perImage.items}
+          items={filteredResult.items}
           onSelectImage={handleSelectImage}
         />
       ) : (

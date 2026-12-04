@@ -53,6 +53,15 @@ export default function BenchmarkPerImageTable({
     return { all: items.length, failed, missed, fp, passed };
   }, [items]);
 
+  const hasVideo = useMemo(
+    () => items.some((row) => typeof row.attributes?.video === "string"),
+    [items]
+  );
+  const hasFrameIndex = useMemo(
+    () => items.some((row) => typeof row.attributes?.frame_index === "number"),
+    [items]
+  );
+
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return items.filter((row) => {
@@ -60,12 +69,17 @@ export default function BenchmarkPerImageTable({
       if (filter === "passed" && !row.passed) return false;
       if (filter === "missed" && !row.missed) return false;
       if (filter === "fp" && !row.false_positive) return false;
-      if (
-        query &&
-        !row.file_name.toLowerCase().includes(query) &&
-        !String(row.image_id).includes(query)
-      ) {
-        return false;
+      if (query) {
+        const video = typeof row.attributes?.video === "string"
+          ? row.attributes.video.toLowerCase()
+          : "";
+        if (
+          !row.file_name.toLowerCase().includes(query) &&
+          !String(row.image_id).includes(query) &&
+          !video.includes(query)
+        ) {
+          return false;
+        }
       }
       return true;
     });
@@ -74,7 +88,8 @@ export default function BenchmarkPerImageTable({
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(pageNumber, totalPages);
   const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
-  const totalColumns = 4 + columns.length;
+  const totalColumns =
+    4 + columns.length + (hasVideo ? 1 : 0) + (hasFrameIndex ? 1 : 0);
 
   const handleFilterChange = (nextFilter: ImageOutcomeFilter) => {
     if (nextFilter === filter) return;
@@ -144,6 +159,8 @@ export default function BenchmarkPerImageTable({
           <Table.Head>
             <Table.Row>
               <Table.Cell>Image ID</Table.Cell>
+              {hasVideo && <Table.Cell>Video</Table.Cell>}
+              {hasFrameIndex && <Table.Cell>Frame</Table.Cell>}
               <Table.Cell>File</Table.Cell>
               <Table.Cell>Status</Table.Cell>
               {columns.map((col) => (
@@ -167,6 +184,20 @@ export default function BenchmarkPerImageTable({
                   style={{ cursor: "pointer" }}
                 >
                   <Table.Cell>{row.image_id}</Table.Cell>
+                  {hasVideo && (
+                    <Table.Cell>
+                      {typeof row.attributes?.video === "string"
+                        ? row.attributes.video
+                        : "–"}
+                    </Table.Cell>
+                  )}
+                  {hasFrameIndex && (
+                    <Table.Cell>
+                      {typeof row.attributes?.frame_index === "number"
+                        ? row.attributes.frame_index
+                        : "–"}
+                    </Table.Cell>
+                  )}
                   <Table.Cell>{row.file_name}</Table.Cell>
                   <Table.Cell>
                     <StatusChip status={row.passed ? "Succeeded" : "Failed"} />

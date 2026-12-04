@@ -110,6 +110,7 @@ builder.Services.AddScoped<IWorkflowService, WorkflowService>();
 builder.Services.AddSingleton<IBenchmarkIndexCache, BenchmarkIndexCache>();
 builder.Services.AddScoped<IBenchmarkBlobReader, BenchmarkBlobReader>();
 builder.Services.AddScoped<IBenchmarkDatasetFormatHandler, CocoDatasetFormatHandler>();
+builder.Services.AddScoped<IBenchmarkDatasetFormatHandler, KwcocoDatasetFormatHandler>();
 builder.Services.AddScoped<IBenchmarkDatasetFormatHandler, ThermalDatasetFormatHandler>();
 builder.Services.AddScoped<IBenchmarkCoverImageService, BenchmarkCoverImageService>();
 builder.Services.AddScoped<IBenchmarkService, BenchmarkService>();

@@ -2,10 +2,10 @@ using api.Controllers.Models;
 
 namespace api.Services.BenchmarkServices.DatasetFormats;
 
-public sealed class CocoDatasetFormatHandler(IBenchmarkBlobReader blobReader)
+public class CocoDatasetFormatHandler(IBenchmarkBlobReader blobReader)
     : IBenchmarkDatasetFormatHandler
 {
-    public string Format => BenchmarkDatasetFormat.Coco;
+    public virtual string Format => BenchmarkDatasetFormat.Coco;
     public string PredictionsRelativePath => "review/instances_predictions.json";
 
     public async Task<string?> TryResolveDefaultCoverBlobPathAsync(
@@ -66,7 +66,10 @@ public sealed class CocoDatasetFormatHandler(IBenchmarkBlobReader blobReader)
             perImage?.Columns ?? [],
             summary,
             gtIndex.GetAnnotations(imageId),
-            predIndex?.GetAnnotations(imageId) ?? []
+            predIndex?.GetAnnotations(imageId) ?? [],
+            Reference: null,
+            VideoName: image.VideoName,
+            FrameIndex: image.FrameIndex
         );
     }
 

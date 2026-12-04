@@ -82,6 +82,8 @@ export default function BenchmarkImageDetailPage() {
         runId={runId}
         columns={comparison?.summaryColumns ?? []}
         summary={comparison?.summary}
+        videoName={comparison?.videoName}
+        frameIndex={comparison?.frameIndex}
         hasPrev={prevImageId !== null}
         hasNext={nextImageId !== null}
         onBack={() => navigate(`${runPath}${queryString}`)}

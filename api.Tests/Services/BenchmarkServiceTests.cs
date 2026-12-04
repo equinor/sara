@@ -137,6 +137,7 @@ public class BenchmarkServiceTests
         IBenchmarkDatasetFormatHandler[] formatHandlers =
         [
             new CocoDatasetFormatHandler(blobReader),
+            new KwcocoDatasetFormatHandler(blobReader),
             new ThermalDatasetFormatHandler(blobReader),
         ];
         var coverImageService = new BenchmarkCoverImageService(
