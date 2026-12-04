@@ -1,12 +1,34 @@
 import { Button, Icon, Table } from "@equinor/eds-core-react";
 import { external_link } from "@equinor/eds-icons";
 import type { NavigateFunction } from "react-router";
+import styled from "styled-components";
 import type { InspectionRecord, Orientation, Position } from "../../../api/client";
 import { getAppConfig } from "../../../authConfig";
 import BlobLocation from "../../../components/BlobLocation";
 import { TableScroller } from "../../../components/Styles";
 
 Icon.add({ external_link });
+
+const MetadataTable = styled(Table)`
+  width: 100%;
+
+  td {
+    height: auto;
+    padding-top: 0.65rem;
+    padding-bottom: 0.65rem;
+    vertical-align: top;
+  }
+
+  td:first-child {
+    white-space: nowrap;
+    width: 1%;
+  }
+
+  td:last-child {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+`;
 
 const fmt = (n: number) => n.toFixed(3);
 
@@ -50,7 +72,7 @@ export default function InspectionRecordMetadata({ record, navigate }: Inspectio
 
   return (
     <TableScroller>
-      <Table style={{ marginBottom: "1.5rem" }}>
+      <MetadataTable>
         <Table.Body>
           <Table.Row>
             <Table.Cell>ID</Table.Cell>
@@ -141,7 +163,7 @@ export default function InspectionRecordMetadata({ record, navigate }: Inspectio
             </Table.Cell>
           </Table.Row>
         </Table.Body>
-      </Table>
+      </MetadataTable>
     </TableScroller>
   );
 }

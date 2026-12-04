@@ -329,6 +329,81 @@ public class InspectionRecordController(
 
     [HttpGet]
     [Authorize(Policy = InstallationAccess.ObserverPolicy)]
+    [Route("id/{id:guid}/preview")]
+    [ProducesResponseType(typeof(InspectionRecordPreviewDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    public async Task<ActionResult<InspectionRecordPreviewDto>> GetPreview([FromRoute] Guid id)
+    {
+        try
+        {
+            var record = await inspectionRecordService.ReadById(id);
+            if (record is null)
+                return NotFound($"Could not find inspection record with id {id}");
+
+            var mediaType = ResolvePreviewMediaType(record.InspectionType);
+            if (mediaType is null)
+                return NotFound(
+                    $"Preview is not supported for inspection type '{record.InspectionType ?? "unknown"}'"
+                );
+
+            if (!HasValidBlobLocation(record.BlobStorageLocation))
+                return NotFound("The inspection record does not have a valid blob location");
+
+            var expiresAt = DateTimeOffset.UtcNow.Add(BlobStorageService.SasLifetime);
+            var contentType = InferPreviewContentType(record.BlobStorageLocation.BlobName);
+            var previewUrl = await blobStorageService.TryCreateReadSasUriAsync(
+                record.BlobStorageLocation,
+                contentDisposition: "inline",
+                contentType: contentType
+            );
+            if (previewUrl is null)
+                return NotFound("Preview is unavailable for this inspection record");
+
+            return Ok(new InspectionRecordPreviewDto(previewUrl, mediaType, expiresAt));
+        }
+        catch (Exception e) when (e is not InstallationAccessException)
+        {
+            logger.LogError(e, "Error retrieving preview for inspection record {Id}", id);
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                "An error occurred while retrieving the preview"
+            );
+        }
+    }
+
+    private static string? ResolvePreviewMediaType(string? inspectionType) =>
+        inspectionType?.Trim().ToLowerInvariant() switch
+        {
+            "image" => "Image",
+            "video" => "Video",
+            _ => null,
+        };
+
+    private static bool HasValidBlobLocation(BlobStorageLocation? location) =>
+        location is not null
+        && !string.IsNullOrWhiteSpace(location.StorageAccount)
+        && !string.IsNullOrWhiteSpace(location.BlobContainer)
+        && !string.IsNullOrWhiteSpace(location.BlobName);
+
+    private static string? InferPreviewContentType(string blobName) =>
+        Path.GetExtension(blobName).ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".gif" => "image/gif",
+            ".bmp" => "image/bmp",
+            ".mp4" or ".m4v" => "video/mp4",
+            ".webm" => "video/webm",
+            ".mov" => "video/quicktime",
+            _ => null,
+        };
+
+    [HttpGet]
+    [Authorize(Policy = InstallationAccess.ObserverPolicy)]
     [Route("id/{id:guid}/measurement")]
     [ProducesResponseType(typeof(InspectionMeasurementDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

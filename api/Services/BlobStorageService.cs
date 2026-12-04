@@ -18,7 +18,8 @@ public interface IBlobStorageService
     Task CopyBlobAsync(BlobStorageLocation source, BlobStorageLocation destination);
     Task<Uri?> TryCreateReadSasUriAsync(
         BlobStorageLocation location,
-        string? contentDisposition = null
+        string? contentDisposition = null,
+        string? contentType = null
     );
     Task<bool> ExistsAsync(BlobStorageLocation location);
     Task<IReadOnlyList<string>> ListChildPrefixesAsync(
@@ -185,12 +186,13 @@ public class BlobStorageService(
     /// storage accounts that were renamed, deleted, or belong to another environment.
     public async Task<Uri?> TryCreateReadSasUriAsync(
         BlobStorageLocation location,
-        string? contentDisposition = null
+        string? contentDisposition = null,
+        string? contentType = null
     )
     {
         try
         {
-            return await CreateReadSasUriAsync(location, contentDisposition);
+            return await CreateReadSasUriAsync(location, contentDisposition, contentType);
         }
         // AggregateException because the SDK's retry policy wraps the others.
         catch (Exception e)
@@ -215,7 +217,8 @@ public class BlobStorageService(
 
     private async Task<Uri> CreateReadSasUriAsync(
         BlobStorageLocation location,
-        string? contentDisposition
+        string? contentDisposition,
+        string? contentType
     )
     {
         var serviceClient = CreateBlobServiceClient(location.StorageAccount);
@@ -234,6 +237,7 @@ public class BlobStorageService(
             StartsOn = DateTimeOffset.UtcNow,
             ExpiresOn = expiryTime,
             ContentDisposition = contentDisposition,
+            ContentType = contentType,
         };
 
         sasBuilder.SetPermissions(BlobSasPermissions.Read);

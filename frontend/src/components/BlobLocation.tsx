@@ -7,7 +7,14 @@ export default function BlobLocation({
 }) {
   if (!loc) return <span style={{ color: "#999" }}>–</span>;
   return (
-    <span style={{ fontFamily: "monospace", fontSize: "0.85em" }}>
+    <span
+      style={{
+        fontFamily: "monospace",
+        fontSize: "0.85em",
+        overflowWrap: "anywhere",
+        wordBreak: "break-word",
+      }}
+    >
       {loc.storageAccount}/{loc.blobContainer}/{loc.blobName}
     </span>
   );

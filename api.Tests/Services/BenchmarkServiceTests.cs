@@ -493,7 +493,8 @@ public class BenchmarkServiceTests
 
         public Task<Uri?> TryCreateReadSasUriAsync(
             BlobStorageLocation location,
-            string? contentDisposition = null
+            string? contentDisposition = null,
+            string? contentType = null
         ) => Task.FromResult<Uri?>(null);
 
         public Task<bool> ExistsAsync(BlobStorageLocation location) =>

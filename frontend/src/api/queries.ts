@@ -1,5 +1,9 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getConfiguredAnalyses, getInspectionRecordFilterOptions } from "./client";
+import {
+  getConfiguredAnalyses,
+  getInspectionRecordFilterOptions,
+  getInspectionRecordPreview,
+} from "./client";
 
 export type PagedResource =
   | "inspection-records"
@@ -54,6 +58,18 @@ export function useResourceDetail<T>(
       return fetcher(id, signal);
     },
     enabled: Boolean(id),
+  });
+}
+
+export function useInspectionRecordPreview(id: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ["sara", "details", "inspection-records", id, "preview"],
+    queryFn: ({ signal }) => {
+      if (!id) throw new Error("Missing inspection record ID");
+      return getInspectionRecordPreview(id, signal);
+    },
+    enabled: Boolean(id) && enabled,
+    staleTime: 45 * 60 * 1000,
   });
 }
 

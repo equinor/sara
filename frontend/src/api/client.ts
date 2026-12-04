@@ -364,8 +364,23 @@ export async function getInspectionRecordFilterOptions(
   return apiFetch(apiUrl("/api/inspection-record/filter-options"), { signal });
 }
 
+export type InspectionRecordPreviewMediaType = "Image" | "Video";
+
+export interface InspectionRecordPreview {
+  url: string;
+  mediaType: InspectionRecordPreviewMediaType;
+  expiresAt: string;
+}
+
 export async function getInspectionRecord(id: string, signal?: AbortSignal): Promise<InspectionRecord> {
   return apiFetch(apiUrl(`/api/inspection-record/id/${encodeURIComponent(id)}`), { signal });
+}
+
+export async function getInspectionRecordPreview(
+  id: string,
+  signal?: AbortSignal
+): Promise<InspectionRecordPreview> {
+  return apiFetch(apiUrl(`/api/inspection-record/id/${encodeURIComponent(id)}/preview`), { signal });
 }
 
 export interface CreateInspectionRecordRequest {

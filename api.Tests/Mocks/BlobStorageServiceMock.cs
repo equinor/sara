@@ -45,12 +45,15 @@ public class BlobStorageServiceMock : IBlobStorageService
 
     public async Task<Uri?> TryCreateReadSasUriAsync(
         BlobStorageLocation location,
-        string? contentDisposition = null
+        string? contentDisposition = null,
+        string? contentType = null
     )
     {
         var mockSAS = "blablablablablabla";
         if (contentDisposition is not null)
             mockSAS += $"&rscd={Uri.EscapeDataString(contentDisposition)}";
+        if (contentType is not null)
+            mockSAS += $"&rsct={Uri.EscapeDataString(contentType)}";
         return new Uri(
             $"https://{location.StorageAccount}.blob.core.windows.net/{location.BlobContainer}/{location.BlobName}?{mockSAS}"
         );
