@@ -12,13 +12,13 @@ public record ArgoCreateRequest(ArgoWorkflowResource Resource)
 {
     public string WorkflowName => Resource.Metadata.Name!;
 
-    public IReadOnlyList<ArgoDagTask> Tasks => Resource.Spec!.Templates!.Single().Dag.Tasks;
+    public IReadOnlyList<ArgoDagTask> Tasks => Resource.Spec!.Templates!.Single().Dag!.Tasks;
 
-    public string WorkflowTemplateName => Tasks[0].TemplateRef.Name;
+    public string WorkflowTemplateName => Tasks[0].TemplateRef!.Name;
 
     public IReadOnlyDictionary<string, string> Arguments =>
         Tasks[0]
-            .Arguments.Parameters.ToDictionary(
+            .Arguments!.Parameters.ToDictionary(
                 parameter => parameter.Name,
                 parameter => parameter.Value!
             );

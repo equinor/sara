@@ -57,7 +57,7 @@ public class AnalysisTriggerServiceTests : IAsyncLifetime
 
     private static T ReadArgument<T>(ArgoDagTask task, string name) =>
         JsonSerializer.Deserialize<T>(
-            task.Arguments.Parameters.Single(parameter => parameter.Name == name).Value!,
+            task.Arguments!.Parameters.Single(parameter => parameter.Name == name).Value!,
             JsonSerializerOptions.Web
         )!;
 
@@ -192,13 +192,13 @@ public class AnalysisTriggerServiceTests : IAsyncLifetime
                 _factory.WorkflowTemplateNameFor(firstWorkflowType),
                 _factory.WorkflowTemplateNameFor(secondWorkflowType),
             ],
-            request.Tasks.Select(task => task.TemplateRef.Name)
+            request.Tasks.Select(task => task.TemplateRef!.Name)
         );
-        Assert.All(request.Tasks, task => Assert.Equal("main", task.TemplateRef.Template));
+        Assert.All(request.Tasks, task => Assert.Equal("main", task.TemplateRef!.Template));
         Assert.All(request.Tasks, task =>
             Assert.Equal(
                 ["extras", "inputBlobStorageLocations", "outputBlobStorageLocation"],
-                task.Arguments.Parameters.Select(parameter => parameter.Name).Order()
+                task.Arguments!.Parameters.Select(parameter => parameter.Name).Order()
             )
         );
         Assert.Null(request.Tasks[0].Depends);

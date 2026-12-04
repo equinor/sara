@@ -330,7 +330,7 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
     }
 
     private static List<ArgoDagTask> Tasks(ArgoWorkflowResource resource) =>
-        resource.Spec!.Templates![0].Dag.Tasks;
+        resource.Spec!.Templates![0].Dag!.Tasks;
 
     private static BlobStorageLocation RawLocation() =>
         new()
@@ -416,7 +416,7 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
     )
     {
         Assert.Equal(AnalysisWorkflowGraphBuilder.GetTaskName(workflow), task.Name);
-        Assert.Equal(templateName, task.TemplateRef.Name);
+        Assert.Equal(templateName, task.TemplateRef!.Name);
         Assert.Equal(templateEntrypoint, task.TemplateRef.Template);
         Assert.Equal(depends, task.Depends);
         Assert.Equal(when, task.When);
@@ -427,7 +427,7 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
             ("outputBlobStorageLocation", output),
             ("extras", extras),
         ];
-        Assert.Equal(expected, task.Arguments.Parameters.Select(p => (p.Name, p.Value)).ToList());
+        Assert.Equal(expected, task.Arguments!.Parameters.Select(p => (p.Name, p.Value)).ToList());
     }
 
     private static void AssertPersistedInputs(

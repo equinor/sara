@@ -224,7 +224,7 @@ public class EndToEndPipelineTests : IAsyncLifetime
 
         var requests = _factory.ArgoWorkflowClient.Requests;
         var request = Assert.Single(requests);
-        Assert.Equal(["test-1", "test-2"], request.Tasks.Select(task => task.TemplateRef.Name));
+        Assert.Equal(["test-1", "test-2"], request.Tasks.Select(task => task.TemplateRef!.Name));
         Assert.Equal(WorkflowStatus.Succeeded, step1.Status);
         Assert.Equal(WorkflowStatus.Succeeded, step2.Status);
         Assert.Equal(AnalysisRunStatus.Succeeded, step1.AnalysisRun.Status);

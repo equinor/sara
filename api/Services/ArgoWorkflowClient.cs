@@ -314,7 +314,8 @@ public class ArgoTemplate
     public required string Name { get; set; }
 
     [JsonPropertyName("dag")]
-    public required ArgoDag Dag { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ArgoDag? Dag { get; set; }
 }
 
 public class ArgoDag
@@ -329,10 +330,12 @@ public class ArgoDagTask
     public required string Name { get; set; }
 
     [JsonPropertyName("templateRef")]
-    public required ArgoTemplateRef TemplateRef { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ArgoTemplateRef? TemplateRef { get; set; }
 
     [JsonPropertyName("arguments")]
-    public required ArgoArguments Arguments { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ArgoArguments? Arguments { get; set; }
 
     [JsonPropertyName("depends")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
