@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import {
   useBenchmarkImageComparison,
   useBenchmarkRunDetail,
@@ -17,6 +17,7 @@ import {
 
 export default function BenchmarkImageDetailPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const {
     datasetId = "",
     version = "",
@@ -65,6 +66,7 @@ export default function BenchmarkImageDetailPage() {
       : null;
 
   const runPath = benchmarkRunDetailPath(datasetId, version, split, runId);
+  const queryString = location.search;
 
   return (
     <PageHeader
@@ -82,9 +84,13 @@ export default function BenchmarkImageDetailPage() {
         summary={comparison?.summary}
         hasPrev={prevImageId !== null}
         hasNext={nextImageId !== null}
-        onBack={() => navigate(runPath)}
-        onPrev={() => prevImageId && navigate(`${runPath}/images/${prevImageId}`)}
-        onNext={() => nextImageId && navigate(`${runPath}/images/${nextImageId}`)}
+        onBack={() => navigate(`${runPath}${queryString}`)}
+        onPrev={() =>
+          prevImageId && navigate(`${runPath}/images/${prevImageId}${queryString}`)
+        }
+        onNext={() =>
+          nextImageId && navigate(`${runPath}/images/${nextImageId}${queryString}`)
+        }
       />
 
       {(comparisonQuery.error || imageError || referenceImageError) && (

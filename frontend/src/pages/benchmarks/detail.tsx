@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { Button, Typography } from "@equinor/eds-core-react";
 import {
   useBenchmarkDatasets,
@@ -18,6 +18,7 @@ import BenchmarkRunSummaryCards from "./benchmarks-components/run-detail/Benchma
 
 export default function BenchmarkDetailPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { datasetId = "", version = "", split = "", runId = "" } = useParams();
 
   const datasetsQuery = useBenchmarkDatasets();
@@ -31,7 +32,7 @@ export default function BenchmarkDetailPage() {
 
   const handleSelectImage = (imageId: number) => {
     navigate(
-      `${benchmarkRunDetailPath(datasetId, version, split, runId)}/images/${imageId}`
+      `${benchmarkRunDetailPath(datasetId, version, split, runId)}/images/${imageId}${location.search}`
     );
   };
 

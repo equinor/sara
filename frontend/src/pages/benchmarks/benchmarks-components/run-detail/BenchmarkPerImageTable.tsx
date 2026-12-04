@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import { Button, Table, Typography } from "@equinor/eds-core-react";
 import type {
   BenchmarkImageResult,
@@ -10,10 +11,15 @@ import SegmentedToggle from "../../../../components/SegmentedToggle";
 import StatusChip from "../../../../components/StatusChip";
 import { FilterBar, FilterSearch, TableScroller } from "../../../../components/Styles";
 import { formatMetricValue } from "../benchmarkFormatting";
-
-type ImageOutcomeFilter = "all" | "failed" | "missed" | "fp" | "passed";
-
-const PAGE_SIZE_OPTIONS = [25, 50, 100];
+import {
+  buildPerImageSearchParams,
+  DEFAULT_PAGE_NUMBER,
+  PAGE_SIZE_OPTIONS,
+  parseOutcomeFilter,
+  parsePageNumber,
+  parsePageSize,
+  type ImageOutcomeFilter,
+} from "./benchmarkPerImageParams";
 
 interface BenchmarkPerImageTableProps {
   columns: BenchmarkPerImageColumn[];
@@ -26,10 +32,12 @@ export default function BenchmarkPerImageTable({
   items,
   onSelectImage,
 }: BenchmarkPerImageTableProps) {
-  const [filter, setFilter] = useState<ImageOutcomeFilter>("all");
+  const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState("");
-  const [pageNumber, setPageNumber] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+
+  const filter = parseOutcomeFilter(searchParams.get("filter"));
+  const pageNumber = parsePageNumber(searchParams.get("page"));
+  const pageSize = parsePageSize(searchParams.get("pageSize"));
 
   const counts = useMemo(() => {
     let failed = 0;
@@ -68,9 +76,42 @@ export default function BenchmarkPerImageTable({
   const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
   const totalColumns = 4 + columns.length;
 
-  const handleFilterChange = (next: ImageOutcomeFilter) => {
-    setFilter(next);
-    setPageNumber(1);
+  const handleFilterChange = (nextFilter: ImageOutcomeFilter) => {
+    if (nextFilter === filter) return;
+    setSearchParams((current) =>
+      buildPerImageSearchParams(current, {
+        filter: nextFilter,
+        page: DEFAULT_PAGE_NUMBER,
+      })
+    );
+  };
+
+  const handleSearchChange = (nextSearch: string) => {
+    setSearch(nextSearch);
+    if (searchParams.has("page")) {
+      setSearchParams(
+        (current) =>
+          buildPerImageSearchParams(current, { page: DEFAULT_PAGE_NUMBER }),
+        { replace: true }
+      );
+    }
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    if (nextPage === safePage) return;
+    setSearchParams((current) =>
+      buildPerImageSearchParams(current, { page: nextPage })
+    );
+  };
+
+  const handlePageSizeChange = (nextPageSize: number) => {
+    if (nextPageSize === pageSize) return;
+    setSearchParams((current) =>
+      buildPerImageSearchParams(current, {
+        pageSize: nextPageSize,
+        page: DEFAULT_PAGE_NUMBER,
+      })
+    );
   };
 
   return (
@@ -94,10 +135,7 @@ export default function BenchmarkPerImageTable({
           label="Search file or image ID"
           placeholder="Search filename or ID"
           value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPageNumber(1);
-          }}
+          onChange={(e) => handleSearchChange(e.target.value)}
         />
       </FilterBar>
 
@@ -164,11 +202,8 @@ export default function BenchmarkPerImageTable({
         pageSizeOptions={PAGE_SIZE_OPTIONS}
         disabled={false}
         loading={false}
-        onPageChange={setPageNumber}
-        onPageSizeChange={(size) => {
-          setPageSize(size);
-          setPageNumber(1);
-        }}
+        onPageChange={handlePageChange}
+        onPageSizeChange={handlePageSizeChange}
         resetKey={`${filter}-${search}-${pageSize}-${safePage}`}
       />
     </DashboardPanel>
