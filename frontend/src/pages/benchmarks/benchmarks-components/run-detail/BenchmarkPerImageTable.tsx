@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Button, Table, Typography } from "@equinor/eds-core-react";
+import { Button, Icon, Table, Typography } from "@equinor/eds-core-react";
+import { arrow_down, arrow_up, unfold_more } from "@equinor/eds-icons";
+import { tokens } from "@equinor/eds-tokens";
+import styled from "styled-components";
 import type {
   BenchmarkImageResult,
   BenchmarkPerImageColumn,
@@ -11,15 +14,94 @@ import SegmentedToggle from "../../../../components/SegmentedToggle";
 import StatusChip from "../../../../components/StatusChip";
 import { FilterBar, FilterSearch, TableScroller } from "../../../../components/Styles";
 import { formatMetricValue } from "../benchmarkFormatting";
+import BenchmarkColumnFiltersBar from "./BenchmarkColumnFiltersBar";
 import {
   buildPerImageSearchParams,
+  cycleSortState,
   DEFAULT_PAGE_NUMBER,
   PAGE_SIZE_OPTIONS,
+  parseColumnFilters,
   parseOutcomeFilter,
   parsePageNumber,
   parsePageSize,
+  parseSortState,
+  type ColumnRangeFilterMap,
   type ImageOutcomeFilter,
+  type PerImageSortState,
 } from "./benchmarkPerImageParams";
+import {
+  isNumericColumn,
+  matchesColumnFilters,
+  sortPerImageRows,
+} from "./benchmarkPerImageTableLogic";
+
+const SortHeaderButton = styled.button<{ $active: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: ${(p) =>
+    p.$active
+      ? tokens.colors.interactive.primary__resting.hex
+      : "inherit"};
+  font: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    color: ${tokens.colors.interactive.primary__resting.hex};
+  }
+`;
+
+const SortIconWrap = styled.span<{ $active: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  opacity: ${(p) => (p.$active ? 1 : 0.45)};
+`;
+
+interface SortableHeaderCellProps {
+  columnKey: string;
+  label: string;
+  sort: PerImageSortState | null;
+  onToggleSort: (columnKey: string) => void;
+}
+
+function SortableHeaderCell({
+  columnKey,
+  label,
+  sort,
+  onToggleSort,
+}: SortableHeaderCellProps) {
+  const isActive = sort?.key === columnKey;
+  const ariaSort = !isActive
+    ? "none"
+    : sort.direction === "asc"
+      ? "ascending"
+      : "descending";
+  const iconData = !isActive
+    ? unfold_more
+    : sort.direction === "asc"
+      ? arrow_up
+      : arrow_down;
+
+  return (
+    <Table.Cell aria-sort={ariaSort}>
+      <SortHeaderButton
+        type="button"
+        $active={isActive}
+        onClick={() => onToggleSort(columnKey)}
+      >
+        <span>{label}</span>
+        <SortIconWrap $active={isActive}>
+          <Icon data={iconData} size={16} />
+        </SortIconWrap>
+      </SortHeaderButton>
+    </Table.Cell>
+  );
+}
 
 interface BenchmarkPerImageTableProps {
   columns: BenchmarkPerImageColumn[];
@@ -35,9 +117,23 @@ export default function BenchmarkPerImageTable({
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState("");
 
+  const numericColumns = useMemo(
+    () => columns.filter(isNumericColumn),
+    [columns]
+  );
+  const numericColumnKeys = useMemo(
+    () => new Set(numericColumns.map((col) => col.key)),
+    [numericColumns]
+  );
+
   const filter = parseOutcomeFilter(searchParams.get("filter"));
   const pageNumber = parsePageNumber(searchParams.get("page"));
   const pageSize = parsePageSize(searchParams.get("pageSize"));
+  const sort = parseSortState(searchParams.get("sort"));
+  const columnFilters = useMemo(
+    () => parseColumnFilters(searchParams, numericColumnKeys),
+    [searchParams, numericColumnKeys]
+  );
 
   const counts = useMemo(() => {
     let failed = 0;
@@ -62,17 +158,21 @@ export default function BenchmarkPerImageTable({
     [items]
   );
 
-  const filtered = useMemo(() => {
+  const filteredAndSorted = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return items.filter((row) => {
+    const filtered = items.filter((row) => {
       if (filter === "failed" && row.passed) return false;
       if (filter === "passed" && !row.passed) return false;
       if (filter === "missed" && !row.missed) return false;
       if (filter === "fp" && !row.false_positive) return false;
+      if (!matchesColumnFilters(row, numericColumns, columnFilters)) {
+        return false;
+      }
       if (query) {
-        const video = typeof row.attributes?.video === "string"
-          ? row.attributes.video.toLowerCase()
-          : "";
+        const video =
+          typeof row.attributes?.video === "string"
+            ? row.attributes.video.toLowerCase()
+            : "";
         if (
           !row.file_name.toLowerCase().includes(query) &&
           !String(row.image_id).includes(query) &&
@@ -83,11 +183,16 @@ export default function BenchmarkPerImageTable({
       }
       return true;
     });
-  }, [items, filter, search]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    return sortPerImageRows(filtered, sort);
+  }, [items, filter, numericColumns, columnFilters, search, sort]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredAndSorted.length / pageSize));
   const safePage = Math.min(pageNumber, totalPages);
-  const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const pageItems = filteredAndSorted.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
+  );
   const totalColumns =
     4 + columns.length + (hasVideo ? 1 : 0) + (hasFrameIndex ? 1 : 0);
 
@@ -112,6 +217,27 @@ export default function BenchmarkPerImageTable({
     }
   };
 
+  const handleColumnFiltersChange = (nextColumnFilters: ColumnRangeFilterMap) => {
+    setSearchParams(
+      (current) =>
+        buildPerImageSearchParams(current, {
+          columnFilters: nextColumnFilters,
+          page: DEFAULT_PAGE_NUMBER,
+        }),
+      { replace: true }
+    );
+  };
+
+  const handleToggleSort = (columnKey: string) => {
+    const nextSort = cycleSortState(sort, columnKey);
+    setSearchParams((current) =>
+      buildPerImageSearchParams(current, {
+        sort: nextSort,
+        page: DEFAULT_PAGE_NUMBER,
+      })
+    );
+  };
+
   const handlePageChange = (nextPage: number) => {
     if (nextPage === safePage) return;
     setSearchParams((current) =>
@@ -130,7 +256,9 @@ export default function BenchmarkPerImageTable({
   };
 
   return (
-    <DashboardPanel title={`Per-image results (${filtered.length} / ${items.length})`}>
+    <DashboardPanel
+      title={`Per-image results (${filteredAndSorted.length} / ${items.length})`}
+    >
       <FilterBar style={{ alignItems: "center" }}>
         <div style={{ flex: "0 0 auto" }}>
           <SegmentedToggle<ImageOutcomeFilter>
@@ -154,17 +282,58 @@ export default function BenchmarkPerImageTable({
         />
       </FilterBar>
 
+      <BenchmarkColumnFiltersBar
+        columns={numericColumns}
+        filters={columnFilters}
+        onChange={handleColumnFiltersChange}
+      />
+
       <TableScroller>
         <Table style={{ width: "100%" }}>
           <Table.Head>
             <Table.Row>
-              <Table.Cell>Image ID</Table.Cell>
-              {hasVideo && <Table.Cell>Video</Table.Cell>}
-              {hasFrameIndex && <Table.Cell>Frame</Table.Cell>}
-              <Table.Cell>File</Table.Cell>
-              <Table.Cell>Status</Table.Cell>
+              <SortableHeaderCell
+                columnKey="image_id"
+                label="Image ID"
+                sort={sort}
+                onToggleSort={handleToggleSort}
+              />
+              {hasVideo && (
+                <SortableHeaderCell
+                  columnKey="video"
+                  label="Video"
+                  sort={sort}
+                  onToggleSort={handleToggleSort}
+                />
+              )}
+              {hasFrameIndex && (
+                <SortableHeaderCell
+                  columnKey="frame_index"
+                  label="Frame"
+                  sort={sort}
+                  onToggleSort={handleToggleSort}
+                />
+              )}
+              <SortableHeaderCell
+                columnKey="file_name"
+                label="File"
+                sort={sort}
+                onToggleSort={handleToggleSort}
+              />
+              <SortableHeaderCell
+                columnKey="status"
+                label="Status"
+                sort={sort}
+                onToggleSort={handleToggleSort}
+              />
               {columns.map((col) => (
-                <Table.Cell key={col.key}>{col.label}</Table.Cell>
+                <SortableHeaderCell
+                  key={col.key}
+                  columnKey={col.key}
+                  label={col.label}
+                  sort={sort}
+                  onToggleSort={handleToggleSort}
+                />
               ))}
               <Table.Cell>Compare</Table.Cell>
             </Table.Row>
@@ -173,7 +342,9 @@ export default function BenchmarkPerImageTable({
             {pageItems.length === 0 ? (
               <Table.Row>
                 <Table.Cell colSpan={totalColumns}>
-                  <Typography variant="body_short">No images match this filter.</Typography>
+                  <Typography variant="body_short">
+                    No images match this filter.
+                  </Typography>
                 </Table.Cell>
               </Table.Row>
             ) : (
@@ -229,13 +400,13 @@ export default function BenchmarkPerImageTable({
         hasResponse
         pageNumber={safePage}
         pageSize={pageSize}
-        totalCount={filtered.length}
+        totalCount={filteredAndSorted.length}
         pageSizeOptions={PAGE_SIZE_OPTIONS}
         disabled={false}
         loading={false}
         onPageChange={handlePageChange}
         onPageSizeChange={handlePageSizeChange}
-        resetKey={`${filter}-${search}-${pageSize}-${safePage}`}
+        resetKey={`${searchParams.toString()}-${search}-${safePage}`}
       />
     </DashboardPanel>
   );
