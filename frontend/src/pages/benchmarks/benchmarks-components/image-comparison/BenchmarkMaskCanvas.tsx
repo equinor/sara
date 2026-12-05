@@ -1,8 +1,24 @@
-import { useEffect, useRef } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import { Typography } from "@equinor/eds-core-react";
 import styled from "styled-components";
-import type { BenchmarkCocoAnnotation } from "../../../../api/benchmarkClient";
 import { drawCocoAnnotations, type OverlayColor } from "../../../../utils/cocoMask";
+import {
+  computeBoxOutlineStyle,
+  computeTooltipPosition,
+  extractHoverablePredictionBoxes,
+  findHoveredPredictionBox,
+  formatPredictionTooltip,
+  type HoverablePredictionBox,
+  type OverlayLayer,
+} from "./benchmarkPredictionHover";
+
+export type { OverlayLayer };
 
 export const GT_COLOR: OverlayColor = {
   fill: [0, 170, 90, 110],
@@ -51,10 +67,43 @@ const OverlayCanvas = styled.canvas`
   pointer-events: none;
 `;
 
-export interface OverlayLayer {
-  annotations: BenchmarkCocoAnnotation[];
-  color: OverlayColor;
-}
+const HoveredBoxOutline = styled.div<{ $color: string }>`
+  position: absolute;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 2px ${(p) => p.$color};
+  border-radius: 2px;
+  z-index: 1;
+`;
+
+const HoverTooltip = styled.div`
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 4px;
+  background: rgba(17, 24, 39, 0.92);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+`;
+
+const TooltipSwatch = styled.span<{ $color: string }>`
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: ${(p) => p.$color};
+  flex-shrink: 0;
+`;
 
 interface BenchmarkMaskCanvasProps {
   title?: string;
@@ -75,7 +124,21 @@ export default function BenchmarkMaskCanvas({
   showMasks,
   showBoxes,
 }: BenchmarkMaskCanvasProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [hoveredBox, setHoveredBox] = useState<HoverablePredictionBox | null>(
+    null
+  );
+
+  const hoverableBoxes = useMemo(
+    () =>
+      showBoxes || showMasks ? extractHoverablePredictionBoxes(layers) : [],
+    [layers, showBoxes, showMasks]
+  );
+
+  useEffect(() => {
+    setHoveredBox(null);
+  }, [imageUrl, hoverableBoxes]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -94,6 +157,23 @@ export default function BenchmarkMaskCanvas({
     }
   }, [width, height, layers, showMasks, showBoxes]);
 
+  const handleMouseMove = (event: MouseEvent<HTMLDivElement>) => {
+    if (hoverableBoxes.length === 0 || width <= 0 || height <= 0) return;
+    const stage = stageRef.current;
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const imageX = ((event.clientX - rect.left) / rect.width) * width;
+    const imageY = ((event.clientY - rect.top) / rect.height) * height;
+    const match = findHoveredPredictionBox(hoverableBoxes, imageX, imageY);
+    setHoveredBox((previous) => (previous === match ? previous : match));
+  };
+
+  const handleMouseLeave = () => {
+    setHoveredBox(null);
+  };
+
   return (
     <div>
       {title && (
@@ -101,9 +181,27 @@ export default function BenchmarkMaskCanvas({
           {title}
         </Typography>
       )}
-      <StageWrapper>
+      <StageWrapper
+        ref={stageRef}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+      >
         <BaseImage src={imageUrl} alt={title ?? "Benchmark image"} />
         <OverlayCanvas ref={canvasRef} />
+        {hoveredBox && width > 0 && height > 0 && (
+          <>
+            <HoveredBoxOutline
+              $color={hoveredBox.color}
+              style={computeBoxOutlineStyle(hoveredBox.bbox, width, height)}
+            />
+            <HoverTooltip
+              style={computeTooltipPosition(hoveredBox.bbox, width, height)}
+            >
+              <TooltipSwatch $color={hoveredBox.color} />
+              {formatPredictionTooltip(hoveredBox.annotation)}
+            </HoverTooltip>
+          </>
+        )}
       </StageWrapper>
     </div>
   );
