@@ -104,6 +104,15 @@ public sealed class ThermalDatasetFormatHandler(IBenchmarkBlobReader blobReader)
         );
     }
 
+    public Task<IReadOnlyList<BenchmarkPredictionPointDto>> GetPredictionPointsAsync(
+        string container,
+        string version,
+        string split,
+        string runId,
+        CancellationToken cancellationToken = default,
+        string? artifactsPrefix = null
+    ) => Task.FromResult<IReadOnlyList<BenchmarkPredictionPointDto>>([]);
+
     public async Task<BenchmarkImageFile> GetDatasetImageAsync(
         string container,
         string version,

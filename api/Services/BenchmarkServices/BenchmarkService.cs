@@ -33,6 +33,13 @@ public interface IBenchmarkService
         string runId,
         CancellationToken cancellationToken = default
     );
+    Task<IReadOnlyList<BenchmarkPredictionPointDto>> GetPredictionPointsAsync(
+        string datasetId,
+        string version,
+        string split,
+        string runId,
+        CancellationToken cancellationToken = default
+    );
     Task<BenchmarkImageComparisonDto> GetImageComparisonAsync(
         string datasetId,
         string version,
@@ -270,6 +277,31 @@ public sealed class BenchmarkService(
         return new BenchmarkRunDetailDto(runId, run, metrics, perImage, hasPredictions, null);
     }
 
+    public async Task<IReadOnlyList<BenchmarkPredictionPointDto>> GetPredictionPointsAsync(
+        string datasetId,
+        string version,
+        string split,
+        string runId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var (container, formatHandler, artifactsPrefix) = await ResolveRunArtifactsContextAsync(
+            datasetId,
+            version,
+            split,
+            runId,
+            cancellationToken
+        );
+        return await formatHandler.GetPredictionPointsAsync(
+            container,
+            version,
+            split,
+            runId,
+            cancellationToken,
+            artifactsPrefix
+        );
+    }
+
     public async Task<BenchmarkImageComparisonDto> GetImageComparisonAsync(
         string datasetId,
         string version,
@@ -277,6 +309,36 @@ public sealed class BenchmarkService(
         string runId,
         int imageId,
         CancellationToken cancellationToken = default
+    )
+    {
+        var (container, formatHandler, artifactsPrefix) = await ResolveRunArtifactsContextAsync(
+            datasetId,
+            version,
+            split,
+            runId,
+            cancellationToken
+        );
+        return await formatHandler.GetImageComparisonAsync(
+            container,
+            version,
+            split,
+            runId,
+            imageId,
+            cancellationToken,
+            artifactsPrefix
+        );
+    }
+
+    private async Task<(
+        string Container,
+        IBenchmarkDatasetFormatHandler FormatHandler,
+        string ArtifactsPrefix
+    )> ResolveRunArtifactsContextAsync(
+        string datasetId,
+        string version,
+        string split,
+        string runId,
+        CancellationToken cancellationToken
     )
     {
         var definition = ResolveDefinition(datasetId);
@@ -295,15 +357,7 @@ public sealed class BenchmarkService(
             cancellationToken
         );
         var artifactsPrefix = ResolveArtifactsPrefix(runPrefix, run?.ArtifactsPrefix);
-        return await formatHandler.GetImageComparisonAsync(
-            definition.Container,
-            version,
-            split,
-            runId,
-            imageId,
-            cancellationToken,
-            artifactsPrefix
-        );
+        return (definition.Container, formatHandler, artifactsPrefix);
     }
 
     public async Task<BenchmarkImageFile> GetDatasetImageAsync(

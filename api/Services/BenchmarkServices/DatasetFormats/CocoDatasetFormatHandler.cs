@@ -73,6 +73,39 @@ public class CocoDatasetFormatHandler(IBenchmarkBlobReader blobReader)
         );
     }
 
+    public async Task<IReadOnlyList<BenchmarkPredictionPointDto>> GetPredictionPointsAsync(
+        string container,
+        string version,
+        string split,
+        string runId,
+        CancellationToken cancellationToken = default,
+        string? artifactsPrefix = null
+    )
+    {
+        var gtIndex = await GetCachedCocoIndexAsync(
+            container,
+            $"{version}/dataset/annotations/instances_{split}.json",
+            cancellationToken
+        );
+        if (gtIndex is null)
+        {
+            return [];
+        }
+
+        var prefix = artifactsPrefix ?? $"{version}/benchmark-results/{split}/{runId}";
+        var predIndex = await GetCachedCocoIndexAsync(
+            container,
+            $"{prefix}/{PredictionsRelativePath}",
+            cancellationToken
+        );
+        if (predIndex is null)
+        {
+            return [];
+        }
+
+        return BenchmarkPredictionMatcher.BuildPredictionPoints(gtIndex, predIndex);
+    }
+
     public async Task<BenchmarkImageFile> GetDatasetImageAsync(
         string container,
         string version,

@@ -18,6 +18,8 @@ public record CocoImageEntry(
 
 public sealed class BenchmarkCocoIndex
 {
+    private readonly HashSet<int> _crowdAnnotationIds;
+
     public IReadOnlyDictionary<int, CocoVideoEntry> Videos { get; }
     public IReadOnlyDictionary<int, CocoImageEntry> Images { get; }
     public IReadOnlyDictionary<
@@ -28,16 +30,20 @@ public sealed class BenchmarkCocoIndex
     private BenchmarkCocoIndex(
         Dictionary<int, CocoVideoEntry> videos,
         Dictionary<int, CocoImageEntry> images,
-        Dictionary<int, IReadOnlyList<BenchmarkCocoAnnotationDto>> annotationsByImage
+        Dictionary<int, IReadOnlyList<BenchmarkCocoAnnotationDto>> annotationsByImage,
+        HashSet<int> crowdAnnotationIds
     )
     {
         Videos = videos;
         Images = images;
         AnnotationsByImage = annotationsByImage;
+        _crowdAnnotationIds = crowdAnnotationIds;
     }
 
     public IReadOnlyList<BenchmarkCocoAnnotationDto> GetAnnotations(int imageId) =>
         AnnotationsByImage.TryGetValue(imageId, out var list) ? list : [];
+
+    public bool IsCrowdAnnotation(int annotationId) => _crowdAnnotationIds.Contains(annotationId);
 
     public static async Task<BenchmarkCocoIndex> ParseAsync(
         Stream stream,
@@ -76,8 +82,13 @@ public sealed class BenchmarkCocoIndex
         );
 
         var grouped = new Dictionary<int, List<BenchmarkCocoAnnotationDto>>();
+        var crowdAnnotationIds = new HashSet<int>();
         foreach (var ann in raw.Annotations)
         {
+            if (ann.IsCrowd != 0)
+            {
+                crowdAnnotationIds.Add(ann.Id);
+            }
             if (!grouped.TryGetValue(ann.ImageId, out var list))
             {
                 list = [];
@@ -107,7 +118,8 @@ public sealed class BenchmarkCocoIndex
             grouped.ToDictionary(
                 kvp => kvp.Key,
                 kvp => (IReadOnlyList<BenchmarkCocoAnnotationDto>)kvp.Value
-            )
+            ),
+            crowdAnnotationIds
         );
     }
 
@@ -190,6 +202,9 @@ public sealed class BenchmarkCocoIndex
 
         [JsonPropertyName("score")]
         public double? Score { get; set; }
+
+        [JsonPropertyName("iscrowd")]
+        public int IsCrowd { get; set; }
 
         [JsonPropertyName("segmentation")]
         public JsonElement? Segmentation { get; set; }

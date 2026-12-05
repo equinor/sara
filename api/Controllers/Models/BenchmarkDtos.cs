@@ -193,6 +193,16 @@ public record BenchmarkRunDetailDto(
     string? Error
 );
 
+public record BenchmarkPredictionPointDto(
+    int ImageId,
+    int AnnotationId,
+    string CategoryName,
+    double Score,
+    double RelativeArea,
+    bool IsTruePositive,
+    double MaxIou
+);
+
 public record BenchmarkCocoAnnotationDto(
     int Id,
     int ImageId,

@@ -191,6 +191,47 @@ public class BenchmarkController(IBenchmarkService benchmarkService) : Controlle
         }
     }
 
+    [HttpGet("results/{runId}/predictions")]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<BenchmarkPredictionPointDto>),
+        StatusCodes.Status200OK
+    )]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<BenchmarkPredictionPointDto>>> GetPredictionPoints(
+        [FromRoute] string runId,
+        [FromQuery] string datasetId,
+        [FromQuery] string version,
+        [FromQuery] string split,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            return Ok(
+                await benchmarkService.GetPredictionPointsAsync(
+                    datasetId,
+                    version,
+                    split,
+                    runId,
+                    cancellationToken
+                )
+            );
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return StatusCode(StatusCodes.Status500InternalServerError, ex.Message);
+        }
+    }
+
     [HttpGet("results/{runId}/images/{imageId:int}")]
     [ProducesResponseType(typeof(BenchmarkImageComparisonDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

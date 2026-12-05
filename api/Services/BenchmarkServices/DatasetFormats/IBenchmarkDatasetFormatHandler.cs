@@ -24,6 +24,15 @@ public interface IBenchmarkDatasetFormatHandler
         string? artifactsPrefix = null
     );
 
+    Task<IReadOnlyList<BenchmarkPredictionPointDto>> GetPredictionPointsAsync(
+        string container,
+        string version,
+        string split,
+        string runId,
+        CancellationToken cancellationToken = default,
+        string? artifactsPrefix = null
+    );
+
     Task<BenchmarkImageFile> GetDatasetImageAsync(
         string container,
         string version,

@@ -210,6 +210,16 @@ export interface CocoRleSegmentation {
 
 export type CocoSegmentation = CocoRleSegmentation | number[][];
 
+export interface BenchmarkPredictionPoint {
+  imageId: number;
+  annotationId: number;
+  categoryName: string;
+  score: number;
+  relativeArea: number;
+  isTruePositive: boolean;
+  maxIou: number;
+}
+
 export interface BenchmarkCocoAnnotation {
   id: number;
   imageId: number;
@@ -318,6 +328,22 @@ export function getBenchmarkRunDetail(
   const query = new URLSearchParams({ datasetId, version, split });
   return apiFetch(
     apiUrl(`/api/benchmark/results/${encodeURIComponent(runId)}?${query}`),
+    { signal }
+  );
+}
+
+export function getBenchmarkPredictionPoints(
+  datasetId: string,
+  version: string,
+  split: string,
+  runId: string,
+  signal?: AbortSignal
+): Promise<BenchmarkPredictionPoint[]> {
+  const query = new URLSearchParams({ datasetId, version, split });
+  return apiFetch(
+    apiUrl(
+      `/api/benchmark/results/${encodeURIComponent(runId)}/predictions?${query}`
+    ),
     { signal }
   );
 }
@@ -508,6 +534,30 @@ export function useBenchmarkRunDetail(
     queryFn: ({ signal }) =>
       getBenchmarkRunDetail(datasetId, version, split, runId, signal),
     enabled: Boolean(datasetId && version && split && runId),
+    staleTime: BENCHMARK_IMMUTABLE_STALE_TIME_MS,
+  });
+}
+
+export function useBenchmarkPredictionPoints(
+  datasetId: string,
+  version: string,
+  split: string,
+  runId: string,
+  enabled = true
+) {
+  return useQuery({
+    queryKey: [
+      "sara",
+      "benchmarks",
+      "predictions",
+      datasetId,
+      version,
+      split,
+      runId,
+    ],
+    queryFn: ({ signal }) =>
+      getBenchmarkPredictionPoints(datasetId, version, split, runId, signal),
+    enabled: Boolean(enabled && datasetId && version && split && runId),
     staleTime: BENCHMARK_IMMUTABLE_STALE_TIME_MS,
   });
 }

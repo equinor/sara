@@ -4,6 +4,7 @@ import { Button, Typography } from "@equinor/eds-core-react";
 import styled from "styled-components";
 import {
   useBenchmarkDatasets,
+  useBenchmarkPredictionPoints,
   useBenchmarkRunDetail,
 } from "../../api/benchmarkClient";
 import DashboardPanel from "../../components/DashboardPanel";
@@ -27,6 +28,8 @@ import {
 import BenchmarkFilterPanel from "./benchmarks-components/run-detail/BenchmarkFilterPanel";
 import BenchmarkGroupByPanel from "./benchmarks-components/run-detail/BenchmarkGroupByPanel";
 import BenchmarkPerImageTable from "./benchmarks-components/run-detail/BenchmarkPerImageTable";
+import { resolveOrderedPerImageRows } from "./benchmarks-components/run-detail/benchmarkPerImageTableLogic";
+import BenchmarkPredictionScatterPanel from "./benchmarks-components/run-detail/BenchmarkPredictionScatterPanel";
 import BenchmarkRunMetadataPanel from "./benchmarks-components/run-detail/BenchmarkRunMetadataPanel";
 import BenchmarkRunSummaryCards from "./benchmarks-components/run-detail/BenchmarkRunSummaryCards";
 
@@ -57,6 +60,13 @@ export default function BenchmarkDetailPage() {
   const datasetsQuery = useBenchmarkDatasets();
   const detailQuery = useBenchmarkRunDetail(datasetId, version, split, runId);
   const detail = detailQuery.data;
+  const predictionPointsQuery = useBenchmarkPredictionPoints(
+    datasetId,
+    version,
+    split,
+    runId,
+    Boolean(detail?.hasPredictions)
+  );
   const projectLabel =
     datasetsQuery.data?.find((d) => d.id.toLowerCase() === datasetId.toLowerCase())
       ?.label ?? datasetId;
@@ -85,6 +95,11 @@ export default function BenchmarkDetailPage() {
     [allItems, filters, filterState]
   );
 
+  const matchingTableItems = useMemo(
+    () => resolveOrderedPerImageRows(detail?.perImage, searchParams),
+    [detail?.perImage, searchParams]
+  );
+
   const effectiveMetrics = useMemo(() => {
     if (!detail?.metrics) return null;
     return recomputeFilteredMetrics(detail.metrics, filteredResult);
@@ -98,11 +113,18 @@ export default function BenchmarkDetailPage() {
     );
   };
 
+  const handleRefresh = () => {
+    void detailQuery.refetch();
+    if (detail?.hasPredictions) {
+      void predictionPointsQuery.refetch();
+    }
+  };
+
   return (
     <PageHeader
       title={`Benchmark: ${runId}`}
       loading={detailQuery.isFetching}
-      onRefresh={() => detailQuery.refetch()}
+      onRefresh={handleRefresh}
     >
       <div style={{ marginBottom: "1rem" }}>
         <Button
@@ -164,6 +186,17 @@ export default function BenchmarkDetailPage() {
           matchingInstances={filteredResult.matchingInstances}
           filterState={filterState}
           onFilterChange={handleFilterStateChange}
+        />
+      )}
+
+      {detail?.hasPredictions && (
+        <BenchmarkPredictionScatterPanel
+          points={predictionPointsQuery.data}
+          isLoading={predictionPointsQuery.isPending}
+          errorMessage={predictionPointsQuery.error?.message}
+          matchingItems={matchingTableItems}
+          configuration={detail.run?.configuration}
+          onSelectImage={handleSelectImage}
         />
       )}
 
