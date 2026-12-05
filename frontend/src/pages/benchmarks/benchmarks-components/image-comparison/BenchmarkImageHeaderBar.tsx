@@ -7,13 +7,19 @@ import type {
 import StatusChip from "../../../../components/StatusChip";
 import { formatMetricValue } from "../benchmarkFormatting";
 
+const HeaderContainer = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+`;
+
 const HeaderBar = styled.div`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-bottom: 1rem;
 `;
 
 const HeaderGroup = styled.div`
@@ -75,39 +81,42 @@ export default function BenchmarkImageHeaderBar({
   ].join(" · ");
 
   return (
-    <HeaderBar>
-      <HeaderGroup>
-        <Button variant="ghost" onClick={onBack}>
-          ← Back to {runId}
-        </Button>
-        {summary && (
-          <StatusChip status={summary.passed ? "Succeeded" : "Failed"} />
-        )}
-        {summaryText && <Typography variant="body_short">{summaryText}</Typography>}
-      </HeaderGroup>
-
-      <HeaderGroup>
-        {sequencingMode === "video" ? (
-          <Button variant="contained" onClick={onToggleSequencingMode}>
-            Back to filtered sequencing
+    <HeaderContainer>
+      <HeaderBar>
+        <HeaderGroup>
+          <Button variant="ghost" onClick={onBack}>
+            ← Back to {runId}
           </Button>
-        ) : (
-          canEnterVideoSequencing && (
-            <Button variant="outlined" onClick={onToggleSequencingMode}>
-              Go to video sequencing
+          {summary && (
+            <StatusChip status={summary.passed ? "Succeeded" : "Failed"} />
+          )}
+        </HeaderGroup>
+
+        <HeaderGroup>
+          {sequencingMode === "video" ? (
+            <Button variant="contained" onClick={onToggleSequencingMode}>
+              Back to filtered sequencing
             </Button>
-          )
-        )}
-        {positionLabel && (
-          <Typography variant="meta">{positionLabel}</Typography>
-        )}
-        <Button variant="outlined" disabled={!hasPrev} onClick={onPrev}>
-          ← Previous
-        </Button>
-        <Button variant="outlined" disabled={!hasNext} onClick={onNext}>
-          Next →
-        </Button>
-      </HeaderGroup>
-    </HeaderBar>
+          ) : (
+            canEnterVideoSequencing && (
+              <Button variant="outlined" onClick={onToggleSequencingMode}>
+                Go to video sequencing
+              </Button>
+            )
+          )}
+          {positionLabel && (
+            <Typography variant="meta">{positionLabel}</Typography>
+          )}
+          <Button variant="outlined" disabled={!hasPrev} onClick={onPrev}>
+            ← Previous
+          </Button>
+          <Button variant="outlined" disabled={!hasNext} onClick={onNext}>
+            Next →
+          </Button>
+        </HeaderGroup>
+      </HeaderBar>
+
+      {summaryText && <Typography variant="body_short">{summaryText}</Typography>}
+    </HeaderContainer>
   );
 }

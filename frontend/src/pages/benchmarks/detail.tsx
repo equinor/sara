@@ -126,6 +126,8 @@ export default function BenchmarkDetailPage() {
         </ErrorText>
       )}
 
+      {detail?.run && <BenchmarkRunMetadataPanel run={detail.run} />}
+
       {(showFilters || showGroupBy) && (
         <ControlsRow $hasTwoColumns={showFilters && showGroupBy}>
           {showFilters && (
@@ -163,10 +165,6 @@ export default function BenchmarkDetailPage() {
           filterState={filterState}
           onFilterChange={handleFilterStateChange}
         />
-      )}
-
-      {detail?.run && effectiveMetrics && (
-        <BenchmarkRunMetadataPanel run={detail.run} />
       )}
 
       {detail?.run && effectiveMetrics && (
