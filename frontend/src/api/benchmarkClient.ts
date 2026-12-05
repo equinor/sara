@@ -218,6 +218,7 @@ export interface BenchmarkPredictionPoint {
   relativeArea: number;
   isTruePositive: boolean;
   maxIou: number;
+  meanBrightness?: number | null;
 }
 
 export interface BenchmarkCocoAnnotation {
@@ -229,6 +230,7 @@ export interface BenchmarkCocoAnnotation {
   area?: number | null;
   score?: number | null;
   segmentation?: CocoSegmentation | null;
+  meanBrightness?: number | null;
 }
 
 export interface BenchmarkReferenceImage {

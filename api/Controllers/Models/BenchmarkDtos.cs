@@ -200,7 +200,8 @@ public record BenchmarkPredictionPointDto(
     double Score,
     double RelativeArea,
     bool IsTruePositive,
-    double MaxIou
+    double MaxIou,
+    double? MeanBrightness = null
 );
 
 public record BenchmarkCocoAnnotationDto(
@@ -211,7 +212,8 @@ public record BenchmarkCocoAnnotationDto(
     IReadOnlyList<double>? Bbox,
     double? Area,
     double? Score,
-    JsonElement? Segmentation
+    JsonElement? Segmentation,
+    double? MeanBrightness = null
 );
 
 public record BenchmarkReferenceImageDto(

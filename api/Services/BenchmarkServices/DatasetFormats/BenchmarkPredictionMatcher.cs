@@ -117,6 +117,10 @@ public static class BenchmarkPredictionMatcher
         }
 
         var relativeArea = Math.Clamp(effectiveArea.Value / imagePixels, 0.0, 1.0);
+        var meanBrightness =
+            prediction.MeanBrightness is { } brightness && double.IsFinite(brightness)
+                ? brightness
+                : (double?)null;
         return new BenchmarkPredictionPointDto(
             ImageId: imageId,
             AnnotationId: prediction.Id,
@@ -124,7 +128,8 @@ public static class BenchmarkPredictionMatcher
             Score: score,
             RelativeArea: relativeArea,
             IsTruePositive: maxIou >= TruePositiveIouThreshold,
-            MaxIou: maxIou
+            MaxIou: maxIou,
+            MeanBrightness: meanBrightness
         );
     }
 

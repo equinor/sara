@@ -24,11 +24,14 @@ import {
   extractConfidenceThreshold,
   findNearestScatterPoint,
   formatAreaPercentDetail,
+  formatBrightnessValue,
+  hasMeanBrightness,
   projectScatterPoints,
   SCATTER_FP_COLOR,
   SCATTER_PLOT_HEIGHT,
   SCATTER_TP_COLOR,
   type ProjectedScatterPoint,
+  type ScatterXMetric,
   type ScatterXScale,
 } from "./benchmarkPredictionScatterLogic";
 
@@ -136,6 +139,11 @@ const FooterHint = styled(Typography)`
   color: ${tokens.colors.text.static_icons__tertiary.hex};
 `;
 
+const X_METRIC_OPTIONS: { value: ScatterXMetric; label: string }[] = [
+  { value: "size", label: "Confidence vs. size" },
+  { value: "brightness", label: "Confidence vs. brightness" },
+];
+
 const X_SCALE_OPTIONS: { value: ScatterXScale; label: string }[] = [
   { value: "log", label: "Log X" },
   { value: "linear", label: "Linear X" },
@@ -197,6 +205,7 @@ export default function BenchmarkPredictionScatterPanel({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(760);
+  const [xMetric, setXMetric] = useState<ScatterXMetric>("size");
   const [xScale, setXScale] = useState<ScatterXScale>("log");
   const [showTp, setShowTp] = useState(true);
   const [showFp, setShowFp] = useState(true);
@@ -210,13 +219,26 @@ export default function BenchmarkPredictionScatterPanel({
     return map;
   }, [matchingItems]);
 
+  const hasAnyBrightnessData = useMemo(
+    () => Boolean(points?.some(hasMeanBrightness)),
+    [points]
+  );
+
   const matchingPoints = useMemo(() => {
     if (!points || points.length === 0) return [];
     if (matchingItems.length === 0) return [];
     return points.filter((point) => imageById.has(point.imageId));
   }, [points, matchingItems.length, imageById]);
 
-  const hasMatchingPoints = matchingPoints.length > 0;
+  const metricPoints = useMemo(
+    () =>
+      xMetric === "brightness"
+        ? matchingPoints.filter(hasMeanBrightness)
+        : matchingPoints,
+    [matchingPoints, xMetric]
+  );
+
+  const hasPlottedPoints = metricPoints.length > 0;
 
   useEffect(() => {
     const element = containerRef.current;
@@ -233,35 +255,36 @@ export default function BenchmarkPredictionScatterPanel({
     const observer = new ResizeObserver(updateWidth);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [isLoading, hasMatchingPoints]);
+  }, [isLoading, hasPlottedPoints]);
 
   const { tpCount, fpCount } = useMemo(() => {
     let tp = 0;
     let fp = 0;
-    for (const point of matchingPoints) {
+    for (const point of metricPoints) {
       if (point.isTruePositive) tp += 1;
       else fp += 1;
     }
     return { tpCount: tp, fpCount: fp };
-  }, [matchingPoints]);
+  }, [metricPoints]);
 
   const visiblePoints = useMemo(
     () =>
-      matchingPoints.filter((point) =>
+      metricPoints.filter((point) =>
         point.isTruePositive ? showTp : showFp
       ),
-    [matchingPoints, showTp, showFp]
+    [metricPoints, showTp, showFp]
   );
 
   const geometry = useMemo(
     () =>
       buildScatterGeometry(
-        matchingPoints,
+        metricPoints,
+        xMetric,
         xScale,
         containerWidth,
         SCATTER_PLOT_HEIGHT
       ),
-    [matchingPoints, xScale, containerWidth]
+    [metricPoints, xMetric, xScale, containerWidth]
   );
 
   const projectedPoints = useMemo(
@@ -326,11 +349,18 @@ export default function BenchmarkPredictionScatterPanel({
     }
   };
 
+  const panelTitle =
+    xMetric === "size"
+      ? "Prediction confidence vs. size"
+      : "Prediction confidence vs. box brightness";
+
+  const emptyStateMessage =
+    xMetric === "brightness" && !hasAnyBrightnessData
+      ? "No predicted box brightness data was recorded for this run."
+      : "No predictions match the current filters.";
+
   return (
-    <DashboardPanel
-      title="Prediction confidence vs. size"
-      style={{ marginBottom: "1rem" }}
-    >
+    <DashboardPanel title={panelTitle} style={{ marginBottom: "1rem" }}>
       {isLoading ? (
         <Typography variant="body_short">
           Loading prediction scatter plot…
@@ -339,11 +369,18 @@ export default function BenchmarkPredictionScatterPanel({
         <PanelBody>
           <HeaderRow>
             <ControlsGroup>
-              <SegmentedToggle<ScatterXScale>
-                value={xScale}
-                onChange={setXScale}
-                options={X_SCALE_OPTIONS}
+              <SegmentedToggle<ScatterXMetric>
+                value={xMetric}
+                onChange={setXMetric}
+                options={X_METRIC_OPTIONS}
               />
+              {xMetric === "size" && (
+                <SegmentedToggle<ScatterXScale>
+                  value={xScale}
+                  onChange={setXScale}
+                  options={X_SCALE_OPTIONS}
+                />
+              )}
               <SeriesToggleButton
                 type="button"
                 $active={showTp}
@@ -367,15 +404,13 @@ export default function BenchmarkPredictionScatterPanel({
             </ControlsGroup>
 
             <Typography variant="meta">
-              {matchingPoints.length} predictions across {matchingItems.length}{" "}
+              {metricPoints.length} predictions across {matchingItems.length}{" "}
               matching images
             </Typography>
           </HeaderRow>
 
-          {matchingPoints.length === 0 ? (
-            <Typography variant="body_short">
-              No predictions match the current filters.
-            </Typography>
+          {metricPoints.length === 0 ? (
+            <Typography variant="body_short">{emptyStateMessage}</Typography>
           ) : (
             <CanvasContainer
               ref={containerRef}
@@ -414,6 +449,12 @@ export default function BenchmarkPredictionScatterPanel({
                     {formatAreaPercentDetail(hovered.point.relativeArea)} of
                     image
                   </div>
+                  {hasMeanBrightness(hovered.point) && (
+                    <div>
+                      Box brightness:{" "}
+                      {formatBrightnessValue(hovered.point.meanBrightness)}
+                    </div>
+                  )}
                   <div>
                     Max bbox IoU: {formatNumber(hovered.point.maxIou, 3)}
                   </div>

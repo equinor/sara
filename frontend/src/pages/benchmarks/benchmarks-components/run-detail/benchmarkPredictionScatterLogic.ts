@@ -4,6 +4,7 @@ import type {
 } from "../../../../api/benchmarkClient";
 
 export type ScatterXScale = "log" | "linear";
+export type ScatterXMetric = "size" | "brightness";
 
 export interface ScatterPlotMargins {
   top: number;
@@ -18,18 +19,23 @@ export interface ScatterTick {
   position: number;
 }
 
+interface ScatterXAxisConfig {
+  xAxisLabel: string;
+  xTicks: ScatterTick[];
+  mapX: (value: number) => number;
+}
+
 export interface ScatterGeometry {
   width: number;
   height: number;
   margins: ScatterPlotMargins;
   plotWidth: number;
   plotHeight: number;
-  xScale: ScatterXScale;
-  xMinPct: number;
-  xMaxPct: number;
+  xMetric: ScatterXMetric;
+  xAxisLabel: string;
   xTicks: ScatterTick[];
   yTicks: ScatterTick[];
-  mapX: (percent: number) => number;
+  mapX: (value: number) => number;
   mapY: (score: number) => number;
 }
 
@@ -54,12 +60,28 @@ const LOG_CANDIDATE_TICKS = [
   0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100,
 ];
 const LINEAR_CEILING_STEPS = [1, 2, 5, 10, 20, 25, 40, 50, 75, 100];
+const BRIGHTNESS_MIN = 0;
+const BRIGHTNESS_MAX = 255;
+const BRIGHTNESS_TICK_VALUES = [0, 50, 100, 150, 200, 255];
 const Y_TICK_VALUES = [0, 0.2, 0.4, 0.6, 0.8, 1];
 const MIN_X_TICK_SPACING_PX = 44;
 const HIT_RADIUS_PX = 12;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
+}
+
+export function hasMeanBrightness(
+  point: BenchmarkPredictionPoint
+): point is BenchmarkPredictionPoint & { meanBrightness: number } {
+  return (
+    typeof point.meanBrightness === "number" &&
+    Number.isFinite(point.meanBrightness)
+  );
+}
+
+export function formatBrightnessValue(brightness: number): string {
+  return `${brightness.toFixed(1)} / 255`;
 }
 
 export function formatAreaPercentTick(percent: number): string {
@@ -157,35 +179,23 @@ function thinTicksBySpacing(ticks: ScatterTick[]): ScatterTick[] {
   return kept;
 }
 
-export function buildScatterGeometry(
+function buildSizeXAxis(
   points: BenchmarkPredictionPoint[],
   xScale: ScatterXScale,
-  width: number,
-  height = SCATTER_PLOT_HEIGHT
-): ScatterGeometry {
-  const plotWidth = Math.max(1, width - PLOT_MARGINS.left - PLOT_MARGINS.right);
-  const plotHeight = Math.max(1, height - PLOT_MARGINS.top - PLOT_MARGINS.bottom);
-
+  plotWidth: number
+): ScatterXAxisConfig {
   const [xMinPct, xMaxPct] =
     xScale === "log" ? computeLogDomain(points) : computeLinearDomain(points);
-
   const logMin = xScale === "log" ? Math.log10(xMinPct) : 0;
   const logSpan = xScale === "log" ? Math.log10(xMaxPct) - logMin : 1;
 
   const mapX = (percent: number): number => {
-    if (xScale === "log") {
-      const safe = clamp(percent, xMinPct, xMaxPct);
-      const ratio = (Math.log10(safe) - logMin) / logSpan;
-      return PLOT_MARGINS.left + ratio * plotWidth;
-    }
     const safe = clamp(percent, xMinPct, xMaxPct);
-    const ratio = (safe - xMinPct) / Math.max(1e-9, xMaxPct - xMinPct);
+    const ratio =
+      xScale === "log"
+        ? (Math.log10(safe) - logMin) / logSpan
+        : (safe - xMinPct) / Math.max(1e-9, xMaxPct - xMinPct);
     return PLOT_MARGINS.left + ratio * plotWidth;
-  };
-
-  const mapY = (score: number): number => {
-    const safe = clamp(score, 0, 1);
-    return PLOT_MARGINS.top + (1 - safe) * plotHeight;
   };
 
   const rawXTicks: ScatterTick[] =
@@ -206,6 +216,52 @@ export function buildScatterGeometry(
           };
         });
 
+  return {
+    xAxisLabel: `Prediction size (% of image${xScale === "log" ? ", log scale" : ""})`,
+    xTicks: thinTicksBySpacing(rawXTicks),
+    mapX,
+  };
+}
+
+function buildBrightnessXAxis(plotWidth: number): ScatterXAxisConfig {
+  const mapX = (brightness: number): number => {
+    const safe = clamp(brightness, BRIGHTNESS_MIN, BRIGHTNESS_MAX);
+    const ratio = (safe - BRIGHTNESS_MIN) / (BRIGHTNESS_MAX - BRIGHTNESS_MIN);
+    return PLOT_MARGINS.left + ratio * plotWidth;
+  };
+
+  const rawXTicks: ScatterTick[] = BRIGHTNESS_TICK_VALUES.map((value) => ({
+    value,
+    label: String(value),
+    position: mapX(value),
+  }));
+
+  return {
+    xAxisLabel: "Average predicted box brightness (0–255)",
+    xTicks: thinTicksBySpacing(rawXTicks),
+    mapX,
+  };
+}
+
+export function buildScatterGeometry(
+  points: BenchmarkPredictionPoint[],
+  xMetric: ScatterXMetric,
+  xScale: ScatterXScale,
+  width: number,
+  height = SCATTER_PLOT_HEIGHT
+): ScatterGeometry {
+  const plotWidth = Math.max(1, width - PLOT_MARGINS.left - PLOT_MARGINS.right);
+  const plotHeight = Math.max(1, height - PLOT_MARGINS.top - PLOT_MARGINS.bottom);
+  const xAxis =
+    xMetric === "brightness"
+      ? buildBrightnessXAxis(plotWidth)
+      : buildSizeXAxis(points, xScale, plotWidth);
+
+  const mapY = (score: number): number => {
+    const safe = clamp(score, 0, 1);
+    return PLOT_MARGINS.top + (1 - safe) * plotHeight;
+  };
+
   const yTicks: ScatterTick[] = Y_TICK_VALUES.map((value) => ({
     value,
     label: `${Math.round(value * 100)}%`,
@@ -218,12 +274,11 @@ export function buildScatterGeometry(
     margins: PLOT_MARGINS,
     plotWidth,
     plotHeight,
-    xScale,
-    xMinPct,
-    xMaxPct,
-    xTicks: thinTicksBySpacing(rawXTicks),
+    xMetric,
+    xAxisLabel: xAxis.xAxisLabel,
+    xTicks: xAxis.xTicks,
     yTicks,
-    mapX,
+    mapX: xAxis.mapX,
     mapY,
   };
 }
@@ -232,11 +287,24 @@ export function projectScatterPoints(
   points: BenchmarkPredictionPoint[],
   geometry: ScatterGeometry
 ): ProjectedScatterPoint[] {
-  return points.map((point) => ({
-    point,
-    x: geometry.mapX(point.relativeArea * 100),
-    y: geometry.mapY(point.score),
-  }));
+  const projected: ProjectedScatterPoint[] = [];
+  for (const point of points) {
+    if (geometry.xMetric === "brightness") {
+      if (!hasMeanBrightness(point)) continue;
+      projected.push({
+        point,
+        x: geometry.mapX(point.meanBrightness),
+        y: geometry.mapY(point.score),
+      });
+    } else {
+      projected.push({
+        point,
+        x: geometry.mapX(point.relativeArea * 100),
+        y: geometry.mapY(point.score),
+      });
+    }
+  }
+  return projected;
 }
 
 export function findNearestScatterPoint(
@@ -338,7 +406,7 @@ function drawGridAndAxes(
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
   ctx.fillText(
-    `Prediction size (% of image${geometry.xScale === "log" ? ", log scale" : ""})`,
+    geometry.xAxisLabel,
     margins.left + plotWidth / 2,
     geometry.height - 4
   );

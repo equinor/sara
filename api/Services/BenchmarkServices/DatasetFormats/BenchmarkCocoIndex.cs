@@ -108,7 +108,8 @@ public sealed class BenchmarkCocoIndex
                     ann.Bbox,
                     ann.Area,
                     ann.Score,
-                    ann.Segmentation?.Clone()
+                    ann.Segmentation?.Clone(),
+                    ann.MeanBrightness
                 )
             );
         }
@@ -217,6 +218,9 @@ public sealed class BenchmarkCocoIndex
 
         [JsonPropertyName("score")]
         public double? Score { get; set; }
+
+        [JsonPropertyName("mean_brightness")]
+        public double? MeanBrightness { get; set; }
 
         [JsonPropertyName("ignore")]
         public JsonElement? Ignore { get; set; }
