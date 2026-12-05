@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   apiFetch,
-  fetchAuthenticatedBlobUrl,
+  fetchAuthenticatedBlob,
   fetchOptionalAuthenticatedBlobUrl,
 } from "./client";
 import { apiUrl } from "../utils/routing";
@@ -339,34 +339,115 @@ export function getBenchmarkImageComparison(
   );
 }
 
-export function getBenchmarkImageUrl(
+const BENCHMARK_IMMUTABLE_STALE_TIME_MS = 5 * 60 * 1000;
+const BENCHMARK_IMAGE_BLOB_GC_TIME_MS = 3 * 60 * 1000;
+
+export function getBenchmarkImageBlob(
   datasetId: string,
   version: string,
   split: string,
   runId: string,
-  imageId: number
-): Promise<string> {
+  imageId: number,
+  signal?: AbortSignal
+): Promise<Blob> {
   const query = new URLSearchParams({ datasetId, version, split });
-  return fetchAuthenticatedBlobUrl(
+  return fetchAuthenticatedBlob(
     apiUrl(
       `/api/benchmark/results/${encodeURIComponent(runId)}/images/${imageId}/image?${query}`
-    )
+    ),
+    signal
   );
 }
 
-export function getBenchmarkReferenceImageUrl(
+export function getBenchmarkReferenceImageBlob(
+  datasetId: string,
+  version: string,
+  split: string,
+  runId: string,
+  imageId: number,
+  signal?: AbortSignal
+): Promise<Blob> {
+  const query = new URLSearchParams({ datasetId, version, split });
+  return fetchAuthenticatedBlob(
+    apiUrl(
+      `/api/benchmark/results/${encodeURIComponent(runId)}/images/${imageId}/reference-image?${query}`
+    ),
+    signal
+  );
+}
+
+export function benchmarkImageComparisonQueryOptions(
   datasetId: string,
   version: string,
   split: string,
   runId: string,
   imageId: number
-): Promise<string> {
-  const query = new URLSearchParams({ datasetId, version, split });
-  return fetchAuthenticatedBlobUrl(
-    apiUrl(
-      `/api/benchmark/results/${encodeURIComponent(runId)}/images/${imageId}/reference-image?${query}`
-    )
-  );
+) {
+  return {
+    queryKey: [
+      "sara",
+      "benchmarks",
+      "image-comparison",
+      datasetId,
+      version,
+      split,
+      runId,
+      imageId,
+    ] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getBenchmarkImageComparison(datasetId, version, split, runId, imageId, signal),
+    staleTime: BENCHMARK_IMMUTABLE_STALE_TIME_MS,
+  };
+}
+
+export function benchmarkImageBlobQueryOptions(
+  datasetId: string,
+  version: string,
+  split: string,
+  runId: string,
+  imageId: number
+) {
+  return {
+    queryKey: [
+      "sara",
+      "benchmarks",
+      "image-blob",
+      datasetId,
+      version,
+      split,
+      runId,
+      imageId,
+    ] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getBenchmarkImageBlob(datasetId, version, split, runId, imageId, signal),
+    staleTime: BENCHMARK_IMMUTABLE_STALE_TIME_MS,
+    gcTime: BENCHMARK_IMAGE_BLOB_GC_TIME_MS,
+  };
+}
+
+export function benchmarkReferenceImageBlobQueryOptions(
+  datasetId: string,
+  version: string,
+  split: string,
+  runId: string,
+  imageId: number
+) {
+  return {
+    queryKey: [
+      "sara",
+      "benchmarks",
+      "reference-image-blob",
+      datasetId,
+      version,
+      split,
+      runId,
+      imageId,
+    ] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getBenchmarkReferenceImageBlob(datasetId, version, split, runId, imageId, signal),
+    staleTime: BENCHMARK_IMMUTABLE_STALE_TIME_MS,
+    gcTime: BENCHMARK_IMAGE_BLOB_GC_TIME_MS,
+  };
 }
 
 export function useBenchmarkDatasets() {
@@ -427,6 +508,7 @@ export function useBenchmarkRunDetail(
     queryFn: ({ signal }) =>
       getBenchmarkRunDetail(datasetId, version, split, runId, signal),
     enabled: Boolean(datasetId && version && split && runId),
+    staleTime: BENCHMARK_IMMUTABLE_STALE_TIME_MS,
   });
 }
 
@@ -438,19 +520,55 @@ export function useBenchmarkImageComparison(
   imageId: number | null
 ) {
   return useQuery({
-    queryKey: [
-      "sara",
-      "benchmarks",
-      "image-comparison",
+    ...benchmarkImageComparisonQueryOptions(
       datasetId,
       version,
       split,
       runId,
-      imageId,
-    ],
-    queryFn: ({ signal }) =>
-      getBenchmarkImageComparison(datasetId, version, split, runId, imageId!, signal),
+      imageId ?? -1
+    ),
     enabled: Boolean(datasetId && version && split && runId && imageId !== null),
+  });
+}
+
+export function useBenchmarkImageBlob(
+  datasetId: string,
+  version: string,
+  split: string,
+  runId: string,
+  imageId: number | null
+) {
+  return useQuery({
+    ...benchmarkImageBlobQueryOptions(
+      datasetId,
+      version,
+      split,
+      runId,
+      imageId ?? -1
+    ),
+    enabled: Boolean(datasetId && version && split && runId && imageId !== null),
+  });
+}
+
+export function useBenchmarkReferenceImageBlob(
+  datasetId: string,
+  version: string,
+  split: string,
+  runId: string,
+  imageId: number | null,
+  enabled: boolean
+) {
+  return useQuery({
+    ...benchmarkReferenceImageBlobQueryOptions(
+      datasetId,
+      version,
+      split,
+      runId,
+      imageId ?? -1
+    ),
+    enabled: Boolean(
+      enabled && datasetId && version && split && runId && imageId !== null
+    ),
   });
 }
 

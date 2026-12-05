@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Button, Typography } from "@equinor/eds-core-react";
 import styled from "styled-components";
 import {
@@ -17,10 +17,13 @@ import BenchmarkChartsPanel from "./benchmarks-components/run-detail/BenchmarkCh
 import BenchmarkConfusionMatrixPanel from "./benchmarks-components/run-detail/BenchmarkConfusionMatrixPanel";
 import {
   applyBenchmarkFilters,
-  EMPTY_FILTER_STATE,
   recomputeFilteredMetrics,
   type BenchmarkFilterState,
 } from "./benchmarks-components/run-detail/benchmarkFilterEngine";
+import {
+  buildTopLevelFilterSearchParams,
+  parseTopLevelFilters,
+} from "./benchmarks-components/run-detail/benchmarkFilterParams";
 import BenchmarkFilterPanel from "./benchmarks-components/run-detail/BenchmarkFilterPanel";
 import BenchmarkGroupByPanel from "./benchmarks-components/run-detail/BenchmarkGroupByPanel";
 import BenchmarkPerImageTable from "./benchmarks-components/run-detail/BenchmarkPerImageTable";
@@ -43,12 +46,11 @@ const ControlsRow = styled.div<{ $hasTwoColumns: boolean }>`
 export default function BenchmarkDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { datasetId = "", version = "", split = "", runId = "" } = useParams();
-  const [filterState, setFilterState] = useState<BenchmarkFilterState>(EMPTY_FILTER_STATE);
   const [groupByChartId, setGroupByChartId] = useState<string | null>(null);
 
   useEffect(() => {
-    setFilterState(EMPTY_FILTER_STATE);
     setGroupByChartId(null);
   }, [datasetId, version, split, runId]);
 
@@ -65,6 +67,18 @@ export default function BenchmarkDetailPage() {
   const activeChart = charts.find((c) => c.id === groupByChartId) ?? null;
   const showFilters = Boolean(detail?.perImage && filters.length > 0);
   const showGroupBy = Boolean(detail?.perImage && charts.length > 0);
+
+  const filterState = useMemo(
+    () => parseTopLevelFilters(searchParams, filters),
+    [searchParams, filters]
+  );
+
+  const handleFilterStateChange = (nextState: BenchmarkFilterState) => {
+    setSearchParams(
+      (current) => buildTopLevelFilterSearchParams(current, nextState),
+      { replace: true }
+    );
+  };
 
   const filteredResult = useMemo(
     () => applyBenchmarkFilters(allItems, filters, filterState),
@@ -122,7 +136,7 @@ export default function BenchmarkDetailPage() {
               matchingInstanceCount={filteredResult.matchingInstances.length}
               totalInstanceCount={filteredResult.totalInstances}
               state={filterState}
-              onChange={setFilterState}
+              onChange={handleFilterStateChange}
             />
           )}
           {showGroupBy && (
@@ -147,7 +161,7 @@ export default function BenchmarkDetailPage() {
           filteredItems={filteredResult.items}
           matchingInstances={filteredResult.matchingInstances}
           filterState={filterState}
-          onFilterChange={setFilterState}
+          onFilterChange={handleFilterStateChange}
         />
       )}
 

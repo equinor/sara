@@ -703,10 +703,10 @@ export async function getReferencePolygonImageData(
 }
 
 
-async function fetchBlobObjectUrl(
+async function fetchOptionalBlob(
   url: string,
   options: { allowNotFound?: boolean; signal?: AbortSignal } = {}
-): Promise<string | null> {
+): Promise<Blob | null> {
   const token = await getAccessToken();
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
@@ -719,23 +719,31 @@ async function fetchBlobObjectUrl(
     const text = await response.text();
     throw new Error(`${response.status}: ${text}`);
   }
-  const blob = await response.blob();
-  return URL.createObjectURL(blob);
+  return response.blob();
+}
+
+export async function fetchAuthenticatedBlob(
+  url: string,
+  signal?: AbortSignal
+): Promise<Blob> {
+  const blob = await fetchOptionalBlob(url, { signal });
+  if (!blob) {
+    throw new Error("404: Blob not found");
+  }
+  return blob;
 }
 
 export async function fetchAuthenticatedBlobUrl(url: string): Promise<string> {
-  const objectUrl = await fetchBlobObjectUrl(url);
-  if (!objectUrl) {
-    throw new Error("404: Blob not found");
-  }
-  return objectUrl;
+  const blob = await fetchAuthenticatedBlob(url);
+  return URL.createObjectURL(blob);
 }
 
-export function fetchOptionalAuthenticatedBlobUrl(
+export async function fetchOptionalAuthenticatedBlobUrl(
   url: string,
   signal?: AbortSignal
 ): Promise<string | null> {
-  return fetchBlobObjectUrl(url, { allowNotFound: true, signal });
+  const blob = await fetchOptionalBlob(url, { allowNotFound: true, signal });
+  return blob ? URL.createObjectURL(blob) : null;
 }
 
 export async function getReferencePolygonImageUrl(id: string): Promise<string> {

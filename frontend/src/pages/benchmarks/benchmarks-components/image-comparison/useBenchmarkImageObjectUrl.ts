@@ -1,46 +1,31 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import {
-  getBenchmarkImageUrl,
-  getBenchmarkReferenceImageUrl,
+  useBenchmarkImageBlob,
+  useBenchmarkReferenceImageBlob,
 } from "../../../../api/benchmarkClient";
 
-function useManagedObjectUrl(
-  enabled: boolean,
-  fetcher: () => Promise<string>,
-  deps: readonly unknown[]
-) {
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [imageError, setImageError] = useState<string | null>(null);
+function useBlobObjectUrl(blob: Blob | undefined): string | null {
+  const [entry, setEntry] = useState<{ blob: Blob; url: string } | null>(null);
 
-  useEffect(() => {
-    setImageError(null);
-    setImageUrl(null);
-    if (!enabled) return;
-    let cancelled = false;
-    let objectUrl: string | null = null;
+  useLayoutEffect(() => {
+    if (!blob) {
+      setEntry(null);
+      return;
+    }
 
-    fetcher()
-      .then((url) => {
-        if (cancelled) {
-          URL.revokeObjectURL(url);
-          return;
-        }
-        objectUrl = url;
-        setImageUrl(url);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setImageError(err instanceof Error ? err.message : "Failed to load image");
-        }
-      });
-
+    const url = URL.createObjectURL(blob);
+    setEntry({ blob, url });
     return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      URL.revokeObjectURL(url);
     };
-  }, deps);
+  }, [blob]);
 
-  return { imageUrl, imageError };
+  return entry && entry.blob === blob ? entry.url : null;
+}
+
+function getQueryErrorMessage(error: Error | null): string | null {
+  if (!error) return null;
+  return error instanceof Error ? error.message : "Failed to load image";
 }
 
 export function useBenchmarkImageObjectUrl(
@@ -50,11 +35,16 @@ export function useBenchmarkImageObjectUrl(
   runId: string,
   imageId: number | null
 ) {
-  return useManagedObjectUrl(
-    imageId !== null,
-    () => getBenchmarkImageUrl(datasetId, version, split, runId, imageId!),
-    [datasetId, version, split, runId, imageId]
-  );
+  const query = useBenchmarkImageBlob(datasetId, version, split, runId, imageId);
+  const imageUrl = useBlobObjectUrl(query.data);
+
+  return {
+    imageUrl,
+    imageError: getQueryErrorMessage(query.error),
+    isLoaded: Boolean(query.data),
+    isFetching: query.isFetching,
+    refetch: query.refetch,
+  };
 }
 
 export function useBenchmarkReferenceImageObjectUrl(
@@ -65,9 +55,21 @@ export function useBenchmarkReferenceImageObjectUrl(
   imageId: number | null,
   enabled: boolean
 ) {
-  return useManagedObjectUrl(
-    enabled && imageId !== null,
-    () => getBenchmarkReferenceImageUrl(datasetId, version, split, runId, imageId!),
-    [datasetId, version, split, runId, imageId, enabled]
+  const query = useBenchmarkReferenceImageBlob(
+    datasetId,
+    version,
+    split,
+    runId,
+    imageId,
+    enabled
   );
+  const imageUrl = useBlobObjectUrl(query.data);
+
+  return {
+    imageUrl,
+    imageError: getQueryErrorMessage(query.error),
+    isLoaded: Boolean(query.data),
+    isFetching: query.isFetching,
+    refetch: query.refetch,
+  };
 }

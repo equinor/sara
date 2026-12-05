@@ -29,6 +29,7 @@ interface BenchmarkImageHeaderBarProps {
   summary?: BenchmarkImageResult | null;
   videoName?: string | null;
   frameIndex?: number | null;
+  positionLabel?: string | null;
   hasPrev: boolean;
   hasNext: boolean;
   onBack: () => void;
@@ -42,6 +43,7 @@ export default function BenchmarkImageHeaderBar({
   summary,
   videoName,
   frameIndex,
+  positionLabel,
   hasPrev,
   hasNext,
   onBack,
@@ -77,6 +79,9 @@ export default function BenchmarkImageHeaderBar({
       </HeaderGroup>
 
       <HeaderGroup>
+        {positionLabel && (
+          <Typography variant="meta">{positionLabel}</Typography>
+        )}
         <Button variant="outlined" disabled={!hasPrev} onClick={onPrev}>
           ← Previous
         </Button>

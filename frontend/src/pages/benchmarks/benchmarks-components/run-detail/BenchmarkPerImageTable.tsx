@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useSearchParams } from "react-router";
 import { Button, Icon, Table, Typography } from "@equinor/eds-core-react";
 import { arrow_down, arrow_up, unfold_more } from "@equinor/eds-icons";
@@ -24,15 +24,15 @@ import {
   parseOutcomeFilter,
   parsePageNumber,
   parsePageSize,
+  parseSearchQuery,
   parseSortState,
   type ColumnRangeFilterMap,
   type ImageOutcomeFilter,
   type PerImageSortState,
 } from "./benchmarkPerImageParams";
 import {
+  filterAndSortPerImageRows,
   isNumericColumn,
-  matchesColumnFilters,
-  sortPerImageRows,
 } from "./benchmarkPerImageTableLogic";
 
 const SortHeaderButton = styled.button<{ $active: boolean }>`
@@ -115,7 +115,6 @@ export default function BenchmarkPerImageTable({
   onSelectImage,
 }: BenchmarkPerImageTableProps) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [search, setSearch] = useState("");
 
   const numericColumns = useMemo(
     () => columns.filter(isNumericColumn),
@@ -129,6 +128,7 @@ export default function BenchmarkPerImageTable({
   const filter = parseOutcomeFilter(searchParams.get("filter"));
   const pageNumber = parsePageNumber(searchParams.get("page"));
   const pageSize = parsePageSize(searchParams.get("pageSize"));
+  const search = parseSearchQuery(searchParams.get("q"));
   const sort = parseSortState(searchParams.get("sort"));
   const columnFilters = useMemo(
     () => parseColumnFilters(searchParams, numericColumnKeys),
@@ -158,34 +158,16 @@ export default function BenchmarkPerImageTable({
     [items]
   );
 
-  const filteredAndSorted = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const filtered = items.filter((row) => {
-      if (filter === "failed" && row.passed) return false;
-      if (filter === "passed" && !row.passed) return false;
-      if (filter === "missed" && !row.missed) return false;
-      if (filter === "fp" && !row.false_positive) return false;
-      if (!matchesColumnFilters(row, numericColumns, columnFilters)) {
-        return false;
-      }
-      if (query) {
-        const video =
-          typeof row.attributes?.video === "string"
-            ? row.attributes.video.toLowerCase()
-            : "";
-        if (
-          !row.file_name.toLowerCase().includes(query) &&
-          !String(row.image_id).includes(query) &&
-          !video.includes(query)
-        ) {
-          return false;
-        }
-      }
-      return true;
-    });
-
-    return sortPerImageRows(filtered, sort);
-  }, [items, filter, numericColumns, columnFilters, search, sort]);
+  const filteredAndSorted = useMemo(
+    () =>
+      filterAndSortPerImageRows(items, columns, {
+        outcome: filter,
+        columnFilters,
+        search,
+        sort,
+      }),
+    [items, columns, filter, columnFilters, search, sort]
+  );
 
   const totalPages = Math.max(1, Math.ceil(filteredAndSorted.length / pageSize));
   const safePage = Math.min(pageNumber, totalPages);
@@ -207,14 +189,14 @@ export default function BenchmarkPerImageTable({
   };
 
   const handleSearchChange = (nextSearch: string) => {
-    setSearch(nextSearch);
-    if (searchParams.has("page")) {
-      setSearchParams(
-        (current) =>
-          buildPerImageSearchParams(current, { page: DEFAULT_PAGE_NUMBER }),
-        { replace: true }
-      );
-    }
+    setSearchParams(
+      (current) =>
+        buildPerImageSearchParams(current, {
+          search: nextSearch,
+          page: DEFAULT_PAGE_NUMBER,
+        }),
+      { replace: true }
+    );
   };
 
   const handleColumnFiltersChange = (nextColumnFilters: ColumnRangeFilterMap) => {
@@ -406,7 +388,7 @@ export default function BenchmarkPerImageTable({
         loading={false}
         onPageChange={handlePageChange}
         onPageSizeChange={handlePageSizeChange}
-        resetKey={`${searchParams.toString()}-${search}-${safePage}`}
+        resetKey={`${searchParams.toString()}-${safePage}`}
       />
     </DashboardPanel>
   );

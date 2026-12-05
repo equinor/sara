@@ -46,6 +46,10 @@ export function parsePageSize(raw: string | null): number {
   return PAGE_SIZE_OPTIONS.includes(parsed) ? parsed : DEFAULT_PAGE_SIZE;
 }
 
+export function parseSearchQuery(raw: string | null): string {
+  return raw ?? "";
+}
+
 export function parseSortState(raw: string | null): PerImageSortState | null {
   if (!raw) return null;
   const separatorIndex = raw.lastIndexOf(":");
@@ -130,6 +134,7 @@ export function buildPerImageSearchParams(
     pageSize?: number;
     sort?: PerImageSortState | null;
     columnFilters?: ColumnRangeFilterMap;
+    search?: string;
   }
 ): URLSearchParams {
   const next = new URLSearchParams(current);
@@ -159,6 +164,11 @@ export function buildPerImageSearchParams(
 
   if (updates.columnFilters !== undefined) {
     applyColumnFilterParams(next, updates.columnFilters);
+  }
+
+  if (updates.search !== undefined) {
+    if (updates.search === "") next.delete("q");
+    else next.set("q", updates.search);
   }
 
   return next;

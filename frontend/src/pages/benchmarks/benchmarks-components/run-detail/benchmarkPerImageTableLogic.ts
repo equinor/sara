@@ -3,11 +3,21 @@ import type {
   BenchmarkImageResult,
   BenchmarkMetricFormat,
   BenchmarkPerImageColumn,
+  BenchmarkPerImageTable,
 } from "../../../../api/benchmarkClient";
-import type { NumericRangeFilterValue } from "./benchmarkFilterEngine";
-import type {
-  ColumnRangeFilterMap,
-  PerImageSortState,
+import {
+  applyBenchmarkFilters,
+  type NumericRangeFilterValue,
+} from "./benchmarkFilterEngine";
+import { parseTopLevelFilters } from "./benchmarkFilterParams";
+import {
+  parseColumnFilters,
+  parseOutcomeFilter,
+  parseSearchQuery,
+  parseSortState,
+  type ColumnRangeFilterMap,
+  type ImageOutcomeFilter,
+  type PerImageSortState,
 } from "./benchmarkPerImageParams";
 
 const NUMERIC_FORMATS: ReadonlySet<BenchmarkMetricFormat> = new Set([
@@ -86,7 +96,7 @@ export function hasActiveColumnFilters(filters: ColumnRangeFilterMap): boolean {
   );
 }
 
-export function matchesColumnFilters(
+function matchesColumnFilters(
   row: BenchmarkImageResult,
   numericColumns: BenchmarkPerImageColumn[],
   columnFilters: ColumnRangeFilterMap
@@ -126,7 +136,7 @@ function getRowSortValue(
   }
 }
 
-export function sortPerImageRows(
+function sortPerImageRows(
   rows: BenchmarkImageResult[],
   sort: PerImageSortState | null
 ): BenchmarkImageResult[] {
@@ -150,5 +160,87 @@ export function sortPerImageRows(
 
     if (cmp !== 0) return cmp * multiplier;
     return a.image_id - b.image_id;
+  });
+}
+
+export interface PerImageTableFilterOptions {
+  outcome: ImageOutcomeFilter;
+  columnFilters: ColumnRangeFilterMap;
+  search: string;
+  sort: PerImageSortState | null;
+}
+
+function matchesOutcomeFilter(
+  row: BenchmarkImageResult,
+  outcome: ImageOutcomeFilter
+): boolean {
+  switch (outcome) {
+    case "failed":
+      return !row.passed;
+    case "passed":
+      return row.passed;
+    case "missed":
+      return row.missed;
+    case "fp":
+      return row.false_positive;
+    default:
+      return true;
+  }
+}
+
+function matchesSearchQuery(row: BenchmarkImageResult, query: string): boolean {
+  if (!query) return true;
+  const video =
+    typeof row.attributes?.video === "string"
+      ? row.attributes.video.toLowerCase()
+      : "";
+  return (
+    row.file_name.toLowerCase().includes(query) ||
+    String(row.image_id).includes(query) ||
+    video.includes(query)
+  );
+}
+
+export function filterAndSortPerImageRows(
+  items: BenchmarkImageResult[],
+  columns: BenchmarkPerImageColumn[],
+  options: PerImageTableFilterOptions
+): BenchmarkImageResult[] {
+  const numericColumns = columns.filter(isNumericColumn);
+  const query = options.search.trim().toLowerCase();
+
+  const filtered = items.filter(
+    (row) =>
+      matchesOutcomeFilter(row, options.outcome) &&
+      matchesColumnFilters(row, numericColumns, options.columnFilters) &&
+      matchesSearchQuery(row, query)
+  );
+
+  return sortPerImageRows(filtered, options.sort);
+}
+
+export function resolveOrderedPerImageRows(
+  perImage: BenchmarkPerImageTable | null | undefined,
+  searchParams: URLSearchParams
+): BenchmarkImageResult[] {
+  if (!perImage) return [];
+
+  const topFilters = perImage.filters ?? [];
+  const topFilterState = parseTopLevelFilters(searchParams, topFilters);
+  const topFilteredItems = applyBenchmarkFilters(
+    perImage.items,
+    topFilters,
+    topFilterState
+  ).items;
+
+  const numericColumnKeys = new Set(
+    perImage.columns.filter(isNumericColumn).map((col) => col.key)
+  );
+
+  return filterAndSortPerImageRows(topFilteredItems, perImage.columns, {
+    outcome: parseOutcomeFilter(searchParams.get("filter")),
+    columnFilters: parseColumnFilters(searchParams, numericColumnKeys),
+    search: parseSearchQuery(searchParams.get("q")),
+    sort: parseSortState(searchParams.get("sort")),
   });
 }
