@@ -222,7 +222,6 @@ var enableFrontend = builder.Configuration.GetValue<bool?>("Frontend:Enabled") ?
 
 if (enableFrontend)
 {
-    app.UseDefaultFiles();
     app.UseStaticFiles();
 }
 else
@@ -276,7 +275,7 @@ app.MapGet("/api/config/analyses", (IOptions<AnalysisOptions> opts) =>
 
 if (enableFrontend)
 {
-    app.MapFallbackToFile("index.html").AllowAnonymous();
+    app.MapSpaFallbackIndexHtml(basePath);
 }
 
 app.Lifetime.ApplicationStarted.Register(() =>
