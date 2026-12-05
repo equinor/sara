@@ -61,7 +61,7 @@ public static class BenchmarkPredictionMatcher
             {
                 continue;
             }
-            if (gtIndex.IsCrowdAnnotation(ann.Id))
+            if (gtIndex.IsIgnoredAnnotation(ann.Id))
             {
                 ignored.Add(ann);
             }

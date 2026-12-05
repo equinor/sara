@@ -18,7 +18,7 @@ public record CocoImageEntry(
 
 public sealed class BenchmarkCocoIndex
 {
-    private readonly HashSet<int> _crowdAnnotationIds;
+    private readonly HashSet<int> _ignoredAnnotationIds;
 
     public IReadOnlyDictionary<int, CocoVideoEntry> Videos { get; }
     public IReadOnlyDictionary<int, CocoImageEntry> Images { get; }
@@ -31,19 +31,20 @@ public sealed class BenchmarkCocoIndex
         Dictionary<int, CocoVideoEntry> videos,
         Dictionary<int, CocoImageEntry> images,
         Dictionary<int, IReadOnlyList<BenchmarkCocoAnnotationDto>> annotationsByImage,
-        HashSet<int> crowdAnnotationIds
+        HashSet<int> ignoredAnnotationIds
     )
     {
         Videos = videos;
         Images = images;
         AnnotationsByImage = annotationsByImage;
-        _crowdAnnotationIds = crowdAnnotationIds;
+        _ignoredAnnotationIds = ignoredAnnotationIds;
     }
 
     public IReadOnlyList<BenchmarkCocoAnnotationDto> GetAnnotations(int imageId) =>
         AnnotationsByImage.TryGetValue(imageId, out var list) ? list : [];
 
-    public bool IsCrowdAnnotation(int annotationId) => _crowdAnnotationIds.Contains(annotationId);
+    public bool IsIgnoredAnnotation(int annotationId) =>
+        _ignoredAnnotationIds.Contains(annotationId);
 
     public static async Task<BenchmarkCocoIndex> ParseAsync(
         Stream stream,
@@ -82,12 +83,12 @@ public sealed class BenchmarkCocoIndex
         );
 
         var grouped = new Dictionary<int, List<BenchmarkCocoAnnotationDto>>();
-        var crowdAnnotationIds = new HashSet<int>();
+        var ignoredAnnotationIds = new HashSet<int>();
         foreach (var ann in raw.Annotations)
         {
-            if (ann.IsCrowd != 0)
+            if (IsTruthyFlag(ann.Ignore))
             {
-                crowdAnnotationIds.Add(ann.Id);
+                ignoredAnnotationIds.Add(ann.Id);
             }
             if (!grouped.TryGetValue(ann.ImageId, out var list))
             {
@@ -119,8 +120,22 @@ public sealed class BenchmarkCocoIndex
                 kvp => kvp.Key,
                 kvp => (IReadOnlyList<BenchmarkCocoAnnotationDto>)kvp.Value
             ),
-            crowdAnnotationIds
+            ignoredAnnotationIds
         );
+    }
+
+    private static bool IsTruthyFlag(JsonElement? element)
+    {
+        if (element is not { } value)
+        {
+            return false;
+        }
+        return value.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.Number => value.TryGetDouble(out var number) && number != 0,
+            _ => false,
+        };
     }
 
     private sealed class RawCocoDataset
@@ -203,8 +218,8 @@ public sealed class BenchmarkCocoIndex
         [JsonPropertyName("score")]
         public double? Score { get; set; }
 
-        [JsonPropertyName("iscrowd")]
-        public int IsCrowd { get; set; }
+        [JsonPropertyName("ignore")]
+        public JsonElement? Ignore { get; set; }
 
         [JsonPropertyName("segmentation")]
         public JsonElement? Segmentation { get; set; }
