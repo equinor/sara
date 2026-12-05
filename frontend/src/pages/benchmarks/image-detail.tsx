@@ -9,21 +9,76 @@ import { ErrorText } from "../../components/Styles";
 import { benchmarkRunDetailPath } from "./benchmarks-components/benchmarkFormatting";
 import BenchmarkAnnotationsTable from "./benchmarks-components/image-comparison/BenchmarkAnnotationsTable";
 import BenchmarkComparisonViewer from "./benchmarks-components/image-comparison/BenchmarkComparisonViewer";
-import BenchmarkImageHeaderBar from "./benchmarks-components/image-comparison/BenchmarkImageHeaderBar";
+import BenchmarkImageHeaderBar, {
+  type ImageSequencingMode,
+} from "./benchmarks-components/image-comparison/BenchmarkImageHeaderBar";
 import {
   useBenchmarkImageObjectUrl,
   useBenchmarkReferenceImageObjectUrl,
 } from "./benchmarks-components/image-comparison/useBenchmarkImageObjectUrl";
-import { usePrefetchBenchmarkImage } from "./benchmarks-components/image-comparison/usePrefetchBenchmarkImage";
+import { usePrefetchBenchmarkImages } from "./benchmarks-components/image-comparison/usePrefetchBenchmarkImage";
 import {
   buildPerImageSearchParams,
   parsePageSize,
 } from "./benchmarks-components/run-detail/benchmarkPerImageParams";
-import { resolveOrderedPerImageRows } from "./benchmarks-components/run-detail/benchmarkPerImageTableLogic";
+import {
+  getRowVideoName,
+  resolveOrderedPerImageRows,
+  resolveVideoSequenceRows,
+} from "./benchmarks-components/run-detail/benchmarkPerImageTableLogic";
+
+const SEQUENCE_MODE_PARAM = "seq";
+const VIDEO_SEQUENCE_MODE = "video";
+const RETURN_IMAGE_PARAM = "from";
 
 function formatSearchString(params: URLSearchParams): string {
   const serialized = params.toString();
   return serialized ? `?${serialized}` : "";
+}
+
+function parsePositiveInt(raw: string | null): number | null {
+  if (!raw) return null;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function buildVideoSequenceParams(
+  current: URLSearchParams,
+  returnImageId: number
+): URLSearchParams {
+  const next = new URLSearchParams(current);
+  next.set(SEQUENCE_MODE_PARAM, VIDEO_SEQUENCE_MODE);
+  next.set(RETURN_IMAGE_PARAM, String(returnImageId));
+  return next;
+}
+
+function stripVideoSequenceParams(current: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(current);
+  next.delete(SEQUENCE_MODE_PARAM);
+  next.delete(RETURN_IMAGE_PARAM);
+  return next;
+}
+
+function resolveReturnImageId(
+  returnFromParam: number | null,
+  currentImageId: number | null,
+  filteredImageIds: number[]
+): number | null {
+  if (returnFromParam !== null) {
+    if (
+      filteredImageIds.length === 0 ||
+      filteredImageIds.includes(returnFromParam)
+    ) {
+      return returnFromParam;
+    }
+  }
+  if (currentImageId !== null && filteredImageIds.includes(currentImageId)) {
+    return currentImageId;
+  }
+  if (filteredImageIds.length > 0) {
+    return filteredImageIds[0];
+  }
+  return returnFromParam ?? currentImageId;
 }
 
 export default function BenchmarkImageDetailPage() {
@@ -36,8 +91,13 @@ export default function BenchmarkImageDetailPage() {
     runId = "",
     imageId: imageIdParam = "",
   } = useParams();
-  const parsedId = Number(imageIdParam);
-  const imageId = Number.isInteger(parsedId) && parsedId > 0 ? parsedId : null;
+  const imageId = parsePositiveInt(imageIdParam);
+
+  const sequencingMode: ImageSequencingMode =
+    searchParams.get(SEQUENCE_MODE_PARAM) === VIDEO_SEQUENCE_MODE
+      ? "video"
+      : "filtered";
+  const returnImageId = parsePositiveInt(searchParams.get(RETURN_IMAGE_PARAM));
 
   const runDetailQuery = useBenchmarkRunDetail(datasetId, version, split, runId);
   const comparisonQuery = useBenchmarkImageComparison(
@@ -66,32 +126,53 @@ export default function BenchmarkImageDetailPage() {
     hasReference
   );
 
-  const orderedImageIds = useMemo(
+  const perImage = runDetailQuery.data?.perImage;
+  const currentVideoName = useMemo(() => {
+    const row =
+      imageId !== null
+        ? perImage?.items.find((item) => item.image_id === imageId)
+        : undefined;
+    return (row ? getRowVideoName(row) : null) ?? comparison?.videoName ?? null;
+  }, [perImage?.items, imageId, comparison?.videoName]);
+
+  const filteredImageIds = useMemo(
     () =>
-      resolveOrderedPerImageRows(runDetailQuery.data?.perImage, searchParams).map(
+      resolveOrderedPerImageRows(perImage, searchParams).map(
         (item) => item.image_id
       ),
-    [runDetailQuery.data?.perImage, searchParams]
+    [perImage, searchParams]
   );
-  const currentIndex = imageId === null ? -1 : orderedImageIds.indexOf(imageId);
+
+  const videoImageIds = useMemo(
+    () =>
+      resolveVideoSequenceRows(perImage, currentVideoName).map(
+        (item) => item.image_id
+      ),
+    [perImage, currentVideoName]
+  );
+
+  const activeImageIds =
+    sequencingMode === "video" ? videoImageIds : filteredImageIds;
+  const currentIndex = imageId === null ? -1 : activeImageIds.indexOf(imageId);
   const prevIndex = currentIndex > 0 ? currentIndex - 1 : -1;
   const nextIndex =
-    currentIndex >= 0 && currentIndex < orderedImageIds.length - 1
+    currentIndex >= 0 && currentIndex < activeImageIds.length - 1
       ? currentIndex + 1
       : -1;
-  const prevImageId = prevIndex >= 0 ? orderedImageIds[prevIndex] : null;
-  const nextImageId = nextIndex >= 0 ? orderedImageIds[nextIndex] : null;
+  const prevImageId = prevIndex >= 0 ? activeImageIds[prevIndex] : null;
+  const nextImageId = nextIndex >= 0 ? activeImageIds[nextIndex] : null;
   const positionLabel =
     currentIndex >= 0
-      ? `${currentIndex + 1} / ${orderedImageIds.length}`
+      ? `${currentIndex + 1} / ${activeImageIds.length}`
       : null;
+  const canEnterVideoSequencing = videoImageIds.length > 1;
 
-  usePrefetchBenchmarkImage(
+  usePrefetchBenchmarkImages(
     datasetId,
     version,
     split,
     runId,
-    nextImageId,
+    sequencingMode === "video" ? [nextImageId, prevImageId] : [nextImageId],
     Boolean(
       comparison &&
         mainImage.isLoaded &&
@@ -102,13 +183,61 @@ export default function BenchmarkImageDetailPage() {
   const runPath = benchmarkRunDetailPath(datasetId, version, split, runId);
   const pageSize = parsePageSize(searchParams.get("pageSize"));
 
-  const buildTargetQueryString = (targetIndex: number) => {
-    if (targetIndex < 0) return formatSearchString(searchParams);
+  const buildFilteredQueryString = (
+    baseParams: URLSearchParams,
+    targetIndex: number
+  ) => {
+    if (targetIndex < 0) return formatSearchString(baseParams);
     const targetPage = Math.floor(targetIndex / pageSize) + 1;
-    const updatedParams = buildPerImageSearchParams(searchParams, {
+    const updatedParams = buildPerImageSearchParams(baseParams, {
       page: targetPage,
     });
     return formatSearchString(updatedParams);
+  };
+
+  const handleBackToRun = () => {
+    const baseParams = stripVideoSequenceParams(searchParams);
+    const anchorImageId =
+      sequencingMode === "video"
+        ? resolveReturnImageId(returnImageId, imageId, filteredImageIds)
+        : imageId;
+    const anchorIndex =
+      anchorImageId !== null ? filteredImageIds.indexOf(anchorImageId) : -1;
+    navigate(`${runPath}${buildFilteredQueryString(baseParams, anchorIndex)}`);
+  };
+
+  const handleStepToImage = (targetImageId: number | null, targetIndex: number) => {
+    if (targetImageId === null) return;
+    const queryString =
+      sequencingMode === "video"
+        ? formatSearchString(searchParams)
+        : buildFilteredQueryString(searchParams, targetIndex);
+    navigate(`${runPath}/images/${targetImageId}${queryString}`);
+  };
+
+  const handleToggleSequencingMode = () => {
+    if (sequencingMode === "filtered") {
+      if (!canEnterVideoSequencing || imageId === null) return;
+      const nextParams = buildVideoSequenceParams(searchParams, imageId);
+      navigate(`${runPath}/images/${imageId}${formatSearchString(nextParams)}`);
+      return;
+    }
+
+    const baseParams = stripVideoSequenceParams(searchParams);
+    const targetImageId = resolveReturnImageId(
+      returnImageId,
+      imageId,
+      filteredImageIds
+    );
+    if (targetImageId === null) {
+      navigate(`${runPath}${formatSearchString(baseParams)}`);
+      return;
+    }
+
+    const targetIndex = filteredImageIds.indexOf(targetImageId);
+    navigate(
+      `${runPath}/images/${targetImageId}${buildFilteredQueryString(baseParams, targetIndex)}`
+    );
   };
 
   const handleRefresh = () => {
@@ -141,23 +270,14 @@ export default function BenchmarkImageDetailPage() {
         videoName={comparison?.videoName}
         frameIndex={comparison?.frameIndex}
         positionLabel={positionLabel}
+        sequencingMode={sequencingMode}
+        canEnterVideoSequencing={canEnterVideoSequencing}
         hasPrev={prevImageId !== null}
         hasNext={nextImageId !== null}
-        onBack={() =>
-          navigate(`${runPath}${buildTargetQueryString(currentIndex)}`)
-        }
-        onPrev={() =>
-          prevImageId !== null &&
-          navigate(
-            `${runPath}/images/${prevImageId}${buildTargetQueryString(prevIndex)}`
-          )
-        }
-        onNext={() =>
-          nextImageId !== null &&
-          navigate(
-            `${runPath}/images/${nextImageId}${buildTargetQueryString(nextIndex)}`
-          )
-        }
+        onBack={handleBackToRun}
+        onPrev={() => handleStepToImage(prevImageId, prevIndex)}
+        onNext={() => handleStepToImage(nextImageId, nextIndex)}
+        onToggleSequencingMode={handleToggleSequencingMode}
       />
 
       {(comparisonQuery.error ||

@@ -23,6 +23,8 @@ const HeaderGroup = styled.div`
   gap: 0.75rem;
 `;
 
+export type ImageSequencingMode = "filtered" | "video";
+
 interface BenchmarkImageHeaderBarProps {
   runId: string;
   columns: BenchmarkPerImageColumn[];
@@ -30,11 +32,14 @@ interface BenchmarkImageHeaderBarProps {
   videoName?: string | null;
   frameIndex?: number | null;
   positionLabel?: string | null;
+  sequencingMode: ImageSequencingMode;
+  canEnterVideoSequencing: boolean;
   hasPrev: boolean;
   hasNext: boolean;
   onBack: () => void;
   onPrev: () => void;
   onNext: () => void;
+  onToggleSequencingMode: () => void;
 }
 
 export default function BenchmarkImageHeaderBar({
@@ -44,11 +49,14 @@ export default function BenchmarkImageHeaderBar({
   videoName,
   frameIndex,
   positionLabel,
+  sequencingMode,
+  canEnterVideoSequencing,
   hasPrev,
   hasNext,
   onBack,
   onPrev,
   onNext,
+  onToggleSequencingMode,
 }: BenchmarkImageHeaderBarProps) {
   const videoParts = [
     ...(videoName ? [`Video: ${videoName}`] : []),
@@ -79,6 +87,17 @@ export default function BenchmarkImageHeaderBar({
       </HeaderGroup>
 
       <HeaderGroup>
+        {sequencingMode === "video" ? (
+          <Button variant="contained" onClick={onToggleSequencingMode}>
+            Back to filtered sequencing
+          </Button>
+        ) : (
+          canEnterVideoSequencing && (
+            <Button variant="outlined" onClick={onToggleSequencingMode}>
+              Go to video sequencing
+            </Button>
+          )
+        )}
         {positionLabel && (
           <Typography variant="meta">{positionLabel}</Typography>
         )}

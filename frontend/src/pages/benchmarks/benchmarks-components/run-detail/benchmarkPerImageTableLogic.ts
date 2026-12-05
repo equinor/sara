@@ -119,7 +119,7 @@ function getRowSortValue(
     case "image_id":
       return row.image_id;
     case "video":
-      return typeof row.attributes?.video === "string" ? row.attributes.video : null;
+      return getRowVideoName(row);
     case "frame_index":
       return asFiniteNumber(row.attributes?.frame_index);
     case "file_name":
@@ -190,10 +190,7 @@ function matchesOutcomeFilter(
 
 function matchesSearchQuery(row: BenchmarkImageResult, query: string): boolean {
   if (!query) return true;
-  const video =
-    typeof row.attributes?.video === "string"
-      ? row.attributes.video.toLowerCase()
-      : "";
+  const video = getRowVideoName(row)?.toLowerCase() ?? "";
   return (
     row.file_name.toLowerCase().includes(query) ||
     String(row.image_id).includes(query) ||
@@ -217,6 +214,23 @@ export function filterAndSortPerImageRows(
   );
 
   return sortPerImageRows(filtered, options.sort);
+}
+
+export function getRowVideoName(row: BenchmarkImageResult): string | null {
+  return typeof row.attributes?.video === "string" && row.attributes.video.length > 0
+    ? row.attributes.video
+    : null;
+}
+
+export function resolveVideoSequenceRows(
+  perImage: BenchmarkPerImageTable | null | undefined,
+  videoName: string | null | undefined
+): BenchmarkImageResult[] {
+  if (!perImage || !videoName) return [];
+  const videoRows = perImage.items.filter(
+    (row) => getRowVideoName(row) === videoName
+  );
+  return sortPerImageRows(videoRows, { key: "frame_index", direction: "asc" });
 }
 
 export function resolveOrderedPerImageRows(
