@@ -27,7 +27,11 @@ When running locally the endpoint is reachable at https://localhost:8100
   `api/analysis-definitions.yaml`. SARA plans every step's output locations
   when building the Argo DAG. A step reads the `result` of the last non-gate
   step by default, or any named output of an earlier step via
-  `Input: <step>.<output>` (thermal-reading reads the anonymizer's TIFF).
+  `Input: <step>.<output>` (thermal-reading reads the TIFF from thermal-conversion).
+- Thermal files are not anonymized: `.fff`/`.tif`/`.tiff` `ThermalImage` inspections run
+  `ThermalConversion` (`thermal-conversion` in the sara-thermal-reading image: heatmap JPEG plus
+  temperature TIFF; `.mono16` gives a normalized PNG and no TIFF). Other `ThermalImage` files
+  still default to `Anonymize`.
 - The Argo trigger payload has a stable core (`workflowId`,
   `inputBlobStorageLocations`, `outputBlobStorageLocation`) plus an `extras`
   object, declared per workflow from a fixed set of sources (planned outputs,

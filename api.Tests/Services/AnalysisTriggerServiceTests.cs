@@ -138,7 +138,7 @@ public class AnalysisTriggerServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task OnInspectionRecordCreated_ThermalReading_StoresAnonymizerTiffAsThermalInput()
+    public async Task OnInspectionRecordCreated_ThermalReading_StoresConvertedTiffAsThermalInput()
     {
         await _db.NewReferencePolygonMetadata("TST", "test-tag", "Spot 1");
         var analysis = await _db.NewAnalysis(type: "ThermalReading");
@@ -156,7 +156,12 @@ public class AnalysisTriggerServiceTests : IAsyncLifetime
         var thermalInput = Assert.Single(
             run.Workflows.Single(w => w.WorkflowType == "thermal-reading").InputBlobStorageLocations
         );
-        Assert.Equal("anonstore/raw-container/raw.tiff", thermalInput.ToString());
+        Assert.Equal("anonstore", thermalInput.StorageAccount);
+        Assert.Equal("raw-container", thermalInput.BlobContainer);
+        Assert.EndsWith(
+            $"__workflowtype__thermal-conversion__analysisrunid__{run.Id}__tiff.tiff",
+            thermalInput.BlobName
+        );
     }
 
     [Fact]

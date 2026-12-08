@@ -29,11 +29,14 @@ Analysis:
         - Workflow: anonymizer
         - Workflow: rain-drop
         - Workflow: cloe
+    ThermalConversion:
+      Steps:
+        - Workflow: thermal-conversion
     ThermalReading:
       Steps:
-        - Workflow: anonymizer
+        - Workflow: thermal-conversion
         - Workflow: thermal-reading
-          Input: anonymizer.tiff
+          Input: thermal-conversion.tiff
     Passthrough:
       Steps:
         - Workflow: copy-raw-to-visualized
@@ -45,13 +48,18 @@ Analysis:
         result:
           StorageAccount: AnonStorageAccount
           Extension: .jpg
-        # Only thermal images produce a TIFF; the anonymizer decides whether to write it.
+
+    thermal-conversion:
+      Template: thermal-conversion-workflow-templates
+      Outputs:
+        result:
+          StorageAccount: AnonStorageAccount
+          Extension: .jpg
         tiff:
           StorageAccount: AnonStorageAccount
           Extension: .tiff
-          KeepInputName: true
       Extras:
-        preProcessedBlobStorageLocation:
+        tiffBlobStorageLocation:
           Output: tiff
 
     anonymizer-video:

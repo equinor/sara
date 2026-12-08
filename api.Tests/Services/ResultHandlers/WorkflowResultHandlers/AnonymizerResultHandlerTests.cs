@@ -47,6 +47,7 @@ public class AnonymizerResultHandlerTests : IAsyncLifetime
     [InlineData("anonymizer")]
     [InlineData("anonymizer-video")]
     [InlineData("anonymizer-acoustic")]
+    [InlineData("thermal-conversion")]
     public async Task OnWorkflowCompleted_ValidSingleRecordWithOutput_PublishesVisualizationAvailable(
         string workflowType
     )
