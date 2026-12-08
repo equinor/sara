@@ -248,7 +248,7 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
         "anonymizer-video",
         "anonymizer-video-workflow-templates",
         "background",
-        "2"
+        "6"
     )]
     [InlineData(
         "AnonymizeAcoustic",
@@ -262,7 +262,7 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
         string workflowType,
         string template,
         string templateEntrypoint,
-        string? outputFps
+        string? sampleRate
     )
     {
         var (run, resource) = await BuildAsync(analysisType);
@@ -282,7 +282,7 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
                     BlobName = OutputName(run, workflowType, ".mp4"),
                 }
             ),
-            outputFps is null ? Extras() : Extras(("outputFps", outputFps)),
+            sampleRate is null ? Extras() : Extras(("sampleRate", sampleRate)),
             templateEntrypoint
         );
     }

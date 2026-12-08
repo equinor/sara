@@ -62,8 +62,8 @@ Analysis:
           StorageAccount: AnonStorageAccount
           Extension: .mp4
       Extras:
-        outputFps:
-          Value: "2"
+        sampleRate:
+          Value: "6"
 
     anonymizer-acoustic:
       Template: anonymizer-video-workflow-templates
