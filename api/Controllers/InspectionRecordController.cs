@@ -1,4 +1,3 @@
-using System.Text.Json;
 using api.Configurations;
 using api.Controllers.Models;
 using api.Database.Models;
@@ -409,10 +408,7 @@ public class InspectionRecordController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult<InspectionMeasurementDto>> GetMeasurement(
-        [FromRoute] Guid id,
-        CancellationToken cancellationToken
-    )
+    public async Task<ActionResult<InspectionMeasurementDto>> GetMeasurement([FromRoute] Guid id)
     {
         try
         {
@@ -420,51 +416,24 @@ public class InspectionRecordController(
             if (record is null)
                 return NotFound($"Could not find inspection record with id {id}");
 
-            // Records created before results were persisted only have the blob.
             var stored = record
                 .Results.Where(r =>
                     r.AnalysisType == AnalysisTypeEnum.InspectionValue && r.Value is not null
                 )
                 .MaxBy(r => r.CreatedAt);
-            if (stored is not null)
-                return Ok(
-                    new InspectionMeasurementDto(
-                        stored.Value!.Value,
-                        stored.Unit ?? "",
-                        stored.DecimalPlaces
-                    )
-                );
 
-            if (
-                !string.Equals(
-                    Path.GetExtension(record.BlobStorageLocation.BlobName),
-                    ".json",
-                    StringComparison.OrdinalIgnoreCase
+            if (stored is null)
+                return NotFound("The inspection does not have a stored value measurement");
+
+            return Ok(
+                new InspectionMeasurementDto(
+                    stored.Value!.Value,
+                    stored.Unit ?? "",
+                    stored.DecimalPlaces
                 )
-            )
-                return NotFound("The inspection does not have a JSON measurement");
-
-            using var stream = await blobStorageService.DownloadBlobAsync(
-                record.BlobStorageLocation
             );
-            using var document = await JsonDocument.ParseAsync(
-                stream,
-                cancellationToken: cancellationToken
-            );
-            return Ok(ParseMeasurement(document.RootElement));
         }
-        catch (RequestFailedException ex) when (ex.Status == 404)
-        {
-            logger.LogWarning(ex, "Measurement blob not found for inspection record {Id}", id);
-            return NotFound("The measurement blob could not be found in storage");
-        }
-        catch (JsonException ex)
-        {
-            logger.LogWarning(ex, "Invalid measurement JSON for inspection record {Id}", id);
-            return UnprocessableEntity("The inspection blob does not contain a valid measurement");
-        }
-        catch (Exception ex)
-            when (ex is not OperationCanceledException and not InstallationAccessException)
+        catch (Exception ex) when (ex is not not InstallationAccessException)
         {
             logger.LogError(ex, "Error retrieving measurement for inspection record {Id}", id);
             return StatusCode(
@@ -584,33 +553,6 @@ public class InspectionRecordController(
                 "An error occurred while retrieving the fencilla image"
             );
         }
-    }
-
-    private static InspectionMeasurementDto ParseMeasurement(JsonElement root)
-    {
-        if (root.ValueKind != JsonValueKind.Object)
-            throw new JsonException("Expected a measurement object");
-
-        if (
-            !root.TryGetProperty("value", out var value)
-            || value.ValueKind != JsonValueKind.Number
-            || !value.TryGetDouble(out var number)
-            || !double.IsFinite(number)
-        )
-            throw new JsonException("Expected a finite numeric value");
-
-        if (!root.TryGetProperty("unit", out var unit) || unit.ValueKind != JsonValueKind.String)
-            throw new JsonException("Expected a string unit");
-
-        int? decimalPlaces =
-            root.TryGetProperty("decimal_places", out var places)
-            && places.ValueKind == JsonValueKind.Number
-            && places.TryGetInt32(out var parsedPlaces)
-            && parsedPlaces >= 0
-                ? parsedPlaces
-                : null;
-
-        return new InspectionMeasurementDto(number, unit.GetString()!, decimalPlaces);
     }
 
     private static BlobStorageLocation? FindLatestWorkflowInputBlobLocation(
