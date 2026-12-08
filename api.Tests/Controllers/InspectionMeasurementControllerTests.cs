@@ -42,26 +42,9 @@ public class InspectionMeasurementControllerTests : IAsyncLifetime
         await _container.DisposeAsync();
     }
 
-    [Theory]
-    [InlineData("""{"value":412.5,"unit":"ppm"}""", null)]
-    [InlineData("""{"value":412.5,"unit":"ppm","decimal_places":1}""", 1)]
-    [InlineData("""{"value":412.5,"unit":"ppm","decimal_places":-1}""", null)]
-    public async Task GetMeasurement_ReturnsValueAndUnit(string blobContent, int? decimalPlaces)
-    {
-        _factory.BlobStorageService.BlobContent = blobContent;
-
-        var measurement = await _client.GetFromJsonAsync<InspectionMeasurementDto>(
-            _measurementUrl,
-            TestContext.Current.CancellationToken
-        );
-
-        Assert.Equal(new InspectionMeasurementDto(412.5, "ppm", decimalPlaces), measurement);
-    }
-
     [Fact]
-    public async Task GetMeasurement_PrefersStoredResultOverBlob()
+    public async Task GetMeasurement_ReturnsStoredResult()
     {
-        _factory.BlobStorageService.BlobContent = """{"value":"invalid","unit":"ppm"}""";
         var record = await _context.InspectionRecords.SingleAsync(
             TestContext.Current.CancellationToken
         );
@@ -87,15 +70,28 @@ public class InspectionMeasurementControllerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetMeasurement_RejectsInvalidMeasurement()
+    public async Task GetMeasurement_ReturnsNotFoundForMissingValue()
     {
-        _factory.BlobStorageService.BlobContent = """{"value":"invalid","unit":"ppm"}""";
+        var record = await _context.InspectionRecords.SingleAsync(
+            TestContext.Current.CancellationToken
+        );
+        _context.InspectionResults.Add(
+            new InspectionResult
+            {
+                InspectionRecord = record,
+                Source = ResultSource.Isar,
+                AnalysisType = AnalysisTypeEnum.InspectionValue,
+                Unit = "ppm",
+                DecimalPlaces = 2,
+            }
+        );
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         using var response = await _client.GetAsync(
             _measurementUrl,
             TestContext.Current.CancellationToken
         );
 
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }
