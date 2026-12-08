@@ -183,9 +183,8 @@ public class AnalysisWorkflowGraphBuilder(
                 {
                     StorageAccount = _options.StorageAccounts[output.Value.StorageAccount],
                     BlobContainer = input.BlobContainer,
-                    BlobName = output.Value.KeepInputName
-                        ? Path.ChangeExtension(input.BlobName, extension)
-                        : $"{outputNamePrefix}__workflowtype__{workflow.WorkflowType}__analysisrunid__{run.Id}{suffix}{extension}",
+                    BlobName =
+                        $"{outputNamePrefix}__workflowtype__{workflow.WorkflowType}__analysisrunid__{run.Id}{suffix}{extension}",
                 };
             }
         );

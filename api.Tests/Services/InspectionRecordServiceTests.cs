@@ -77,6 +77,7 @@ public class InspectionRecordServiceTests : IAsyncLifetime
     [InlineData("AcousticMeasurement", "clip.mp4", "AnonymizeAcoustic")]
     [InlineData("acousticmeasurement", "clip.mp4", "AnonymizeAcoustic")]
     [InlineData("AcousticMeasurement", "clip.MP4", "AnonymizeAcoustic")]
+    [InlineData("ThermalImage", "thermal.fff", "ThermalConversion")]
     public async Task CreateFromMqttMessage_TypeAndExtensionMatch_UsesConfiguredDefault(
         string inspectionType,
         string blobName,
@@ -122,11 +123,11 @@ public class InspectionRecordServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task CreateFromMqttMessage_ThermalImageWithoutRequiredAnalysis_UsesConfiguredDefault()
+    public async Task CreateFromMqttMessage_ThermalImageWithOtherExtension_FallsBackToAnonymize()
     {
         var message = _db.NewIsarInspectionResultMessage(
             inspectionType: "ThermalImage",
-            blobName: "thermal.fff"
+            blobName: "thermal.jpg"
         );
 
         var created = await CreateInScope(message);

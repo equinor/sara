@@ -65,8 +65,6 @@ public class OutputConfig
     public string StorageAccount { get; set; } = "";
 
     public string? Extension { get; set; }
-
-    public bool KeepInputName { get; set; }
 }
 
 public enum ValueSource

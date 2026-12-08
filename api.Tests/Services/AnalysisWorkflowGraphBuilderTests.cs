@@ -83,7 +83,7 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ThermalReading_FeedsAnonymizerTiffToThermalReading()
+    public async Task ThermalReading_FeedsConvertedTiffToThermalReading()
     {
         var metadata = await _db.NewReferencePolygonMetadata(Installation, Tag, Description);
 
@@ -91,24 +91,24 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
 
         var tasks = Tasks(resource);
         Assert.Equal(2, tasks.Count);
-        var anonymizer = run.Workflows[0];
+        var conversion = run.Workflows[0];
         var thermal = run.Workflows[1];
-        AssertAnonymizerTask(tasks[0], run);
+        AssertThermalConversionTask(tasks[0], run);
         AssertTask(
             tasks[1],
             thermal,
             "thermal-reading-workflow-templates",
-            depends: DependsOn(anonymizer),
+            depends: DependsOn(conversion),
             when: null,
-            Json(new[] { Tiff() }),
+            Json(new[] { Tiff(run) }),
             Json(Visualized(run, "thermal-reading", ".jpg")),
             Extras(
                 ("referenceImageBlobStorageLocation", metadata.ReferenceImageBlobStorageLocation),
                 ("referencePolygon", metadata.Polygon)
             )
         );
-        AssertPersistedInputs(anonymizer, RawLocation());
-        AssertPersistedInputs(thermal, Tiff());
+        AssertPersistedInputs(conversion, RawLocation());
+        AssertPersistedInputs(thermal, Tiff(run));
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
             "thermal-reading-workflow-templates",
             depends: DependsOn(run.Workflows[0]),
             when: null,
-            Json(new[] { Tiff() }),
+            Json(new[] { Tiff(run) }),
             Json(Visualized(run, "thermal-reading", ".jpg")),
             Extras()
         );
@@ -342,12 +342,12 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
 
     private static string Raw() => Json(new[] { RawLocation() });
 
-    private static BlobStorageLocation Tiff() =>
+    private static BlobStorageLocation Tiff(AnalysisRun run) =>
         new()
         {
             StorageAccount = AnonymizerAccount,
             BlobContainer = RawContainer,
-            BlobName = "raw.tiff",
+            BlobName = OutputName(run, "thermal-conversion", "__tiff.tiff"),
         };
 
     private static string OutputName(AnalysisRun run, string workflowType, string extension) =>
@@ -400,7 +400,26 @@ public class AnalysisWorkflowGraphBuilderTests : IAsyncLifetime
             when: null,
             Raw(),
             AnonymizerOutput(run),
-            Extras(("preProcessedBlobStorageLocation", Tiff()))
+            Extras()
+        );
+
+    private static void AssertThermalConversionTask(ArgoDagTask task, AnalysisRun run) =>
+        AssertTask(
+            task,
+            run.Workflows[0],
+            "thermal-conversion-workflow-templates",
+            depends: null,
+            when: null,
+            Raw(),
+            Json(
+                new BlobStorageLocation
+                {
+                    StorageAccount = AnonymizerAccount,
+                    BlobContainer = RawContainer,
+                    BlobName = OutputName(run, "thermal-conversion", ".jpg"),
+                }
+            ),
+            Extras(("tiffBlobStorageLocation", Tiff(run)))
         );
 
     private static void AssertTask(
