@@ -3,8 +3,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using api.Utilities;
 using MQTTnet;
-using MQTTnet.Client;
-using MQTTnet.Extensions.ManagedClient;
 using MQTTnet.Packets;
 
 namespace api.MQTT
@@ -14,9 +12,11 @@ namespace api.MQTT
         private readonly ILogger<MqttService> _logger;
         private readonly int _maxRetryAttempts;
 
-        private readonly IManagedMqttClient _mqttClient;
+        private readonly IMqttClient _mqttClient;
 
-        private readonly ManagedMqttClientOptions _options;
+        private readonly MqttClientOptions _options;
+
+        private readonly MqttPublishQueue _publishQueue;
 
         private readonly TimeSpan _reconnectDelay = TimeSpan.FromSeconds(5);
 
@@ -29,18 +29,20 @@ namespace api.MQTT
             Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
         };
 
-        private CancellationToken _cancellationToken;
         private int _reconnectAttempts;
+        private List<MqttTopicFilter> _topicFilters = [];
 
         public MqttService(
             ILogger<MqttService> logger,
             IConfiguration config,
-            IManagedMqttClient mqttClient
+            IMqttClient mqttClient,
+            MqttPublishQueue publishQueue
         )
         {
             _reconnectAttempts = 0;
             _logger = logger;
             _mqttClient = mqttClient;
+            _publishQueue = publishQueue;
 
             var mqttConfig = config.GetSection("Mqtt");
             string password = mqttConfig.GetValue<string>("Password") ?? "";
@@ -69,10 +71,7 @@ namespace api.MQTT
                 );
             }
 
-            _options = new ManagedMqttClientOptionsBuilder()
-                .WithAutoReconnectDelay(_reconnectDelay)
-                .WithClientOptions(builder.Build())
-                .Build();
+            _options = builder.Build();
 
             RegisterCallbacks();
 
@@ -85,12 +84,67 @@ namespace api.MQTT
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            _cancellationToken = stoppingToken;
             _logger.LogInformation("MQTT client STARTED");
-            await _mqttClient.StartAsync(_options);
-            await _cancellationToken;
-            await _mqttClient.StopAsync();
+
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                if (!_mqttClient.IsConnected)
+                {
+                    try
+                    {
+                        await _mqttClient.ConnectAsync(_options, stoppingToken);
+                        await SubscribeToStoredTopics(stoppingToken);
+                    }
+                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                    {
+                        break;
+                    }
+                    catch (Exception ex)
+                    {
+                        if (!OnConnectingFailed(ex))
+                        {
+                            break;
+                        }
+                    }
+                }
+
+                try
+                {
+                    await _publishQueue.FlushAsync(stoppingToken);
+                    await Task.Delay(_reconnectDelay, stoppingToken);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
+            }
+
+            if (_mqttClient.IsConnected)
+            {
+                await _mqttClient.DisconnectAsync(
+                    new MqttClientDisconnectOptionsBuilder()
+                        .WithReason(MqttClientDisconnectOptionsReason.NormalDisconnection)
+                        .Build(),
+                    CancellationToken.None
+                );
+            }
             _logger.LogInformation("MQTT client STOPPED");
+        }
+
+        private async Task SubscribeToStoredTopics(CancellationToken cancellationToken)
+        {
+            if (_topicFilters.Count == 0)
+            {
+                return;
+            }
+
+            var subscribeOptionsBuilder = new MqttClientSubscribeOptionsBuilder();
+            foreach (var topicFilter in _topicFilters)
+            {
+                subscribeOptionsBuilder.WithTopicFilter(topicFilter);
+            }
+
+            await _mqttClient.SubscribeAsync(subscribeOptionsBuilder.Build(), cancellationToken);
         }
 
         /// <summary>
@@ -130,17 +184,6 @@ namespace api.MQTT
             return Task.CompletedTask;
         }
 
-        private Task OnMessagePublished(ApplicationMessageProcessedEventArgs messageProcessedEvent)
-        {
-            string content =
-                messageProcessedEvent.ApplicationMessage?.ApplicationMessage?.ConvertPayloadToString()
-                ?? string.Empty;
-
-            _logger.LogInformation("Message sent: \n{payload}", content);
-
-            return Task.CompletedTask;
-        }
-
         private Task OnConnected(MqttClientConnectedEventArgs obj)
         {
             _logger.LogInformation(
@@ -153,15 +196,18 @@ namespace api.MQTT
             return Task.CompletedTask;
         }
 
-        private Task OnConnectingFailed(ConnectingFailedEventArgs obj)
+        /// <summary>
+        ///     Handles a failed connection attempt.
+        /// </summary>
+        /// <returns> False if the MQTT client should stop trying to connect </returns>
+        private bool OnConnectingFailed(Exception exception)
         {
             if (_reconnectAttempts == -1)
             {
-                return Task.CompletedTask;
+                return true;
             }
 
-            string errorMsg =
-                "Failed to connect to MQTT broker. Exception: " + obj.Exception.Message;
+            string errorMsg = "Failed to connect to MQTT broker. Exception: " + exception.Message;
 
             if (_reconnectAttempts >= _maxRetryAttempts)
             {
@@ -170,12 +216,11 @@ namespace api.MQTT
                 if (_shouldFailOnMaxRetries)
                 {
                     _logger.LogError("Stopping MQTT client due to critical failure");
-                    StopAsync(_cancellationToken);
-                    return Task.CompletedTask;
+                    return false;
                 }
 
                 _reconnectAttempts = -1;
-                return Task.CompletedTask;
+                return true;
             }
 
             _reconnectAttempts++;
@@ -186,7 +231,7 @@ namespace api.MQTT
                 _reconnectAttempts,
                 _maxRetryAttempts
             );
-            return Task.CompletedTask;
+            return true;
         }
 
         private Task OnDisconnected(MqttClientDisconnectedEventArgs obj)
@@ -219,9 +264,7 @@ namespace api.MQTT
         {
             _mqttClient.ConnectedAsync += OnConnected;
             _mqttClient.DisconnectedAsync += OnDisconnected;
-            _mqttClient.ConnectingFailedAsync += OnConnectingFailed;
             _mqttClient.ApplicationMessageReceivedAsync += OnMessageReceived;
-            _mqttClient.ApplicationMessageProcessedAsync += OnMessagePublished;
         }
 
         public void SubscribeToTopics(List<string> topics)
@@ -235,7 +278,7 @@ namespace api.MQTT
                 sb.AppendLine(topic);
             });
             _logger.LogInformation("{topicContent}", sb.ToString());
-            _mqttClient.SubscribeAsync(topicFilters).Wait();
+            _topicFilters = topicFilters;
         }
 
         private void OnIsarTopicReceived<T>(string content)

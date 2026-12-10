@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using MQTTnet.Extensions.ManagedClient;
+using MQTTnet;
 
 namespace api.MQTT
 {
@@ -17,12 +17,17 @@ namespace api.MQTT
         );
     }
 
-    public class MqttPublisherService(ILogger<MqttService> logger, IManagedMqttClient mqttClient)
-        : IMqttPublisherService
+    public class MqttPublisherService(
+        ILogger<MqttService> logger,
+        IMqttClient mqttClient,
+        MqttPublishQueue publishQueue
+    ) : IMqttPublisherService
     {
         private readonly ILogger<MqttService> _logger = logger;
 
-        private readonly IManagedMqttClient _mqttClient = mqttClient;
+        private readonly IMqttClient _mqttClient = mqttClient;
+
+        private readonly MqttPublishQueue _publishQueue = publishQueue;
 
         private static readonly JsonSerializerOptions serializerOptions = new()
         {
@@ -62,9 +67,26 @@ namespace api.MQTT
         {
             _logger.LogInformation("Topic: {topic} - Payload to send: \n{payload}", topic, payload);
 
+            // Always enqueue so messages are sent in order, also those held while disconnected
+            var message = new MqttApplicationMessageBuilder()
+                .WithTopic(topic)
+                .WithPayload(payload)
+                .Build();
+            _publishQueue.Enqueue(message);
+
+            if (!_mqttClient.IsConnected)
+            {
+                _logger.LogWarning(
+                    "MQTT client is not connected. Message on topic '{topic}' is queued and will be sent after reconnecting. Queued messages: {count}",
+                    topic,
+                    _publishQueue.Count
+                );
+                return;
+            }
+
             try
             {
-                await _mqttClient.EnqueueAsync(topic, payload);
+                await _publishQueue.FlushAsync();
             }
             catch (Exception ex)
             {

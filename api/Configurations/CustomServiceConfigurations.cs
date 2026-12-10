@@ -1,12 +1,12 @@
 using System.Reflection;
 using api.Database.Context;
 using Api.Database.Context;
+using api.MQTT;
 using Azure.Core;
 using Azure.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
-using MQTTnet.Extensions.ManagedClient;
 using Npgsql;
 
 namespace api.Configurations;
@@ -565,10 +565,11 @@ public static class CustomServiceConfigurations
 
     public static IServiceCollection ConfigureMQTT(this IServiceCollection services)
     {
-        var factory = new MQTTnet.MqttFactory();
-        var mqttClient = factory.CreateManagedMqttClient();
+        var factory = new MQTTnet.MqttClientFactory();
+        var mqttClient = factory.CreateMqttClient();
 
         services.AddSingleton(mqttClient);
+        services.AddSingleton<MqttPublishQueue>();
 
         return services;
     }
