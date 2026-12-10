@@ -44,12 +44,10 @@ public class AnalysisDto
             .Where(w => w.Status == WorkflowStatus.Succeeded)
             .OrderByDescending(w => w.CompletedAt ?? w.StartedAt ?? DateTime.MinValue)
             .FirstOrDefault();
-        if (visualizedWorkflow != null)
-        {
-            var workflowDto = new WorkflowDto(visualizedWorkflow, blobService);
-            this.VisualizedSAS = workflowDto.OutputBlobSAS;
-            this.Result = workflowDto.Result;
-        }
+        if (visualizedWorkflow?.OutputBlobStorageLocation != null)
+            this.VisualizedSAS = blobService
+                .TryCreateReadSasUriAsync(visualizedWorkflow.OutputBlobStorageLocation)
+                .Result;
     }
 
     public Guid Id { get; set; }
@@ -69,6 +67,4 @@ public class AnalysisDto
     public List<InspectionRecord> InspectionRecords { get; set; }
 
     public List<AnalysisRunDto> Runs { get; set; } = [];
-
-    public AnalysisResultDto? Result { get; set; }
 }
