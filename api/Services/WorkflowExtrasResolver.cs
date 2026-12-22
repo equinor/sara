@@ -20,7 +20,6 @@ internal static class WorkflowExtrasResolver
     {
         if (
             string.IsNullOrWhiteSpace(record.InstallationCode)
-            || string.IsNullOrWhiteSpace(record.Tag)
             || string.IsNullOrWhiteSpace(record.InspectionDescription)
         )
         {
@@ -31,7 +30,7 @@ internal static class WorkflowExtrasResolver
 
         return await referenceMetadataService.ReadByUniqueKey(
             record.InstallationCode,
-            record.Tag,
+            record.Tag ?? "no-tag",
             record.InspectionDescription
         );
     }
