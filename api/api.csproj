@@ -64,5 +64,6 @@
       Bundle 3.x is API/ABI compatible with consumers expecting SQLitePCLRaw.core 2.x.
     -->
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>
