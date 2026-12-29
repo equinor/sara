@@ -1,13 +1,8 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type MouseEvent,
-} from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Typography } from "@equinor/eds-core-react";
 import styled from "styled-components";
-import { drawCocoAnnotations, type OverlayColor } from "../../../../utils/cocoMask";
+import type { OverlayColor } from "../../../../utils/cocoMask";
+import AnnotationOverlay from "../../../../components/AnnotationOverlay";
 import {
   computeBoxOutlineStyle,
   computeTooltipPosition,
@@ -57,14 +52,6 @@ const BaseImage = styled.img`
   display: block;
   width: 100%;
   height: auto;
-`;
-
-const OverlayCanvas = styled.canvas`
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
 `;
 
 const HoveredBoxOutline = styled.div<{ $color: string }>`
@@ -125,37 +112,16 @@ export default function BenchmarkMaskCanvas({
   showBoxes,
 }: BenchmarkMaskCanvasProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [hoveredBox, setHoveredBox] = useState<HoverablePredictionBox | null>(
-    null
-  );
+  const [hoveredBox, setHoveredBox] = useState<HoverablePredictionBox | null>(null);
 
   const hoverableBoxes = useMemo(
-    () =>
-      showBoxes || showMasks ? extractHoverablePredictionBoxes(layers) : [],
-    [layers, showBoxes, showMasks]
+    () => (showBoxes || showMasks ? extractHoverablePredictionBoxes(layers) : []),
+    [layers, showBoxes, showMasks],
   );
 
   useEffect(() => {
     setHoveredBox(null);
   }, [imageUrl, hoverableBoxes]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || width <= 0 || height <= 0) return;
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, width, height);
-
-    for (const layer of layers) {
-      drawCocoAnnotations(ctx, width, height, layer.annotations, layer.color, {
-        showMasks,
-        showBoxes,
-      });
-    }
-  }, [width, height, layers, showMasks, showBoxes]);
 
   const handleMouseMove = (event: MouseEvent<HTMLDivElement>) => {
     if (hoverableBoxes.length === 0 || width <= 0 || height <= 0) return;
@@ -181,22 +147,16 @@ export default function BenchmarkMaskCanvas({
           {title}
         </Typography>
       )}
-      <StageWrapper
-        ref={stageRef}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
-      >
+      <StageWrapper ref={stageRef} onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave}>
         <BaseImage src={imageUrl} alt={title ?? "Benchmark image"} />
-        <OverlayCanvas ref={canvasRef} />
+        <AnnotationOverlay {...{ width, height, layers, showBoxes, showMasks }} />
         {hoveredBox && width > 0 && height > 0 && (
           <>
             <HoveredBoxOutline
               $color={hoveredBox.color}
               style={computeBoxOutlineStyle(hoveredBox.bbox, width, height)}
             />
-            <HoverTooltip
-              style={computeTooltipPosition(hoveredBox.bbox, width, height)}
-            >
+            <HoverTooltip style={computeTooltipPosition(hoveredBox.bbox, width, height)}>
               <TooltipSwatch $color={hoveredBox.color} />
               {formatPredictionTooltip(hoveredBox.annotation)}
             </HoverTooltip>

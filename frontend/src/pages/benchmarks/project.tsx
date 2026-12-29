@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router";
-import { Button, Typography } from "@equinor/eds-core-react";
+import { useParams, useSearchParams } from "react-router";
+import { Typography } from "@equinor/eds-core-react";
 import { tokens } from "@equinor/eds-tokens";
 import {
   useBenchmarkDatasets,
@@ -26,8 +26,8 @@ function parseOptionalNumber(raw: string, label: string): number | undefined {
 }
 
 export default function BenchmarkProjectPage() {
-  const navigate = useNavigate();
   const { datasetId = "" } = useParams();
+  const [params, setParams] = useSearchParams();
 
   const datasetsQuery = useBenchmarkDatasets();
   const jobsQuery = useBenchmarkJobs();
@@ -39,8 +39,8 @@ export default function BenchmarkProjectPage() {
   );
   const resolvedDatasetId = selectedDataset?.id ?? "";
 
-  const [version, setVersion] = useState("");
-  const [split, setSplit] = useState("val");
+  const version = params.get("version") ?? selectedDataset?.versions[0] ?? "v001";
+  const split = params.get("split") ?? selectedDataset?.defaultSplit ?? "val";
   const [device, setDevice] = useState("gpu");
   const [method, setMethod] = useState("");
   const [parameterValues, setParameterValues] = useState<Record<string, string>>({});
@@ -52,8 +52,6 @@ export default function BenchmarkProjectPage() {
 
   useEffect(() => {
     if (!selectedDataset) return;
-    setVersion(selectedDataset.versions[0] ?? "v001");
-    setSplit(selectedDataset.defaultSplit || "val");
     setDevice(
       selectedDataset.devices.includes("gpu")
         ? "gpu"
@@ -147,16 +145,10 @@ export default function BenchmarkProjectPage() {
 
   return (
     <PageHeader
-      title={selectedDataset?.label ?? datasetId}
+      title="Benchmarks"
       loading={loading}
       onRefresh={handleRefresh}
     >
-      <div style={{ marginBottom: "1rem" }}>
-        <Button variant="ghost" onClick={() => navigate("/benchmarks")}>
-          ← Back to Benchmarks
-        </Button>
-      </div>
-
       {selectedDataset?.description && (
         <Typography
           variant="body_short"
@@ -192,8 +184,8 @@ export default function BenchmarkProjectPage() {
             submitting={triggerMutation.isPending}
             error={triggerValidationError ?? triggerMutation.error?.message ?? null}
             lastTriggeredWorkflow={lastTriggeredWorkflow}
-            onVersionChange={setVersion}
-            onSplitChange={setSplit}
+            onVersionChange={(value) => setParams({version: value, split}, {replace: true})}
+            onSplitChange={(value) => setParams({version, split: value}, {replace: true})}
             onDeviceChange={setDevice}
             onMethodChange={handleMethodChange}
             onParameterChange={handleParameterChange}

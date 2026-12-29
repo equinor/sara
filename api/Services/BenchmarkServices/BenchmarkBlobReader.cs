@@ -13,6 +13,11 @@ public record BenchmarkImageFile(byte[] Content, string ContentType);
 public interface IBenchmarkBlobReader
 {
     BlobStorageLocation BuildBlobLocation(string container, string blobName);
+    Task<string> GetRevisionAsync(
+        string container,
+        string blobName,
+        CancellationToken cancellationToken
+    );
     string BuildContainerUrl(string container);
     Task<bool> ExistsAsync(string container, string blobName);
     Task<IReadOnlyList<string>> ListChildPrefixesAsync(
@@ -49,7 +54,8 @@ public interface IBenchmarkBlobReader
     Task<BenchmarkImageFile> DownloadDatasetImageFileAsync(
         string container,
         string blobName,
-        string displayFileName
+        string displayFileName,
+        string? versionId = null
     );
     void ValidateRelativeImagePath(string fileName);
     string ContentTypeForImage(string fileName);
@@ -65,6 +71,12 @@ public sealed class BenchmarkBlobReader(
     private const long ParsedJsonMemoryMultiplier = 4;
 
     private readonly BenchmarkOptions _options = options.Value;
+
+    public Task<string> GetRevisionAsync(
+        string container,
+        string blobName,
+        CancellationToken cancellationToken
+    ) => blobStorageService.GetETagAsync(BuildBlobLocation(container, blobName), cancellationToken);
 
     public BlobStorageLocation BuildBlobLocation(string container, string blobName) =>
         new()
@@ -263,13 +275,14 @@ public sealed class BenchmarkBlobReader(
     public async Task<BenchmarkImageFile> DownloadDatasetImageFileAsync(
         string container,
         string blobName,
-        string displayFileName
+        string displayFileName,
+        string? versionId = null
     )
     {
         var location = BuildBlobLocation(container, blobName);
         try
         {
-            using var stream = await blobStorageService.DownloadBlobAsync(location);
+            using var stream = await blobStorageService.DownloadBlobAsync(location, versionId);
             return new BenchmarkImageFile(stream.ToArray(), ContentTypeForImage(displayFileName));
         }
         catch (RequestFailedException ex) when (ex.Status == 404)

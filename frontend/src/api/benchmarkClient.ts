@@ -96,6 +96,9 @@ export interface BenchmarkRunMetadata {
     version: string;
     split: string;
     manifest_sha256: string;
+    status?: "draft" | "published" | null;
+    reviewed_images?: number | null;
+    total_images?: number | null;
   };
   artifact: string;
   evaluator: string;
@@ -478,11 +481,12 @@ export function benchmarkReferenceImageBlobQueryOptions(
   };
 }
 
-export function useBenchmarkDatasets() {
+export function useBenchmarkDatasets(refreshInterval: number | false = false) {
   return useQuery({
     queryKey: ["sara", "benchmarks", "datasets"],
     queryFn: ({ signal }) => getBenchmarkDatasets(signal),
     staleTime: 60 * 1000,
+    refetchInterval: refreshInterval,
   });
 }
 

@@ -1,4 +1,5 @@
 using api.Controllers.Models;
+using api.Services.DatasetServices;
 
 namespace api.Services.BenchmarkServices.DatasetFormats;
 
@@ -15,9 +16,8 @@ public class CocoDatasetFormatHandler(IBenchmarkBlobReader blobReader)
         CancellationToken cancellationToken = default
     )
     {
-        var gtIndex = await GetCachedCocoIndexAsync(
-            container,
-            $"{version}/dataset/annotations/instances_{split}.json",
+        var gtIndex = await new CocoSplit(container, version, split).ReadAsync(
+            blobReader,
             cancellationToken
         );
         if (gtIndex is null || gtIndex.Images.Count == 0)
@@ -26,8 +26,8 @@ public class CocoDatasetFormatHandler(IBenchmarkBlobReader blobReader)
         }
 
         var image = SelectRepresentativeImage(gtIndex);
-        blobReader.ValidateRelativeImagePath(image.FileName);
-        return $"{version}/dataset/images/{split}/{image.FileName}";
+        CocoSplit.ValidateMediaPath(blobReader, image.FileName);
+        return image.FileName;
     }
 
     public async Task<BenchmarkImageComparisonDto> GetImageComparisonAsync(
@@ -82,9 +82,8 @@ public class CocoDatasetFormatHandler(IBenchmarkBlobReader blobReader)
         string? artifactsPrefix = null
     )
     {
-        var gtIndex = await GetCachedCocoIndexAsync(
-            container,
-            $"{version}/dataset/annotations/instances_{split}.json",
+        var gtIndex = await new CocoSplit(container, version, split).ReadAsync(
+            blobReader,
             cancellationToken
         );
         if (gtIndex is null)
@@ -122,11 +121,10 @@ public class CocoDatasetFormatHandler(IBenchmarkBlobReader blobReader)
             cancellationToken
         );
 
-        blobReader.ValidateRelativeImagePath(image.FileName);
-        return await blobReader.DownloadDatasetImageFileAsync(
-            container,
-            $"{version}/dataset/images/{split}/{image.FileName}",
-            image.FileName
+        return await new CocoSplit(container, version, split).ReadImageAsync(
+            blobReader,
+            image.FileName,
+            cancellationToken
         );
     }
 
@@ -149,9 +147,8 @@ public class CocoDatasetFormatHandler(IBenchmarkBlobReader blobReader)
         CancellationToken cancellationToken
     )
     {
-        var gtIndex = await GetCachedCocoIndexAsync(
-            container,
-            $"{version}/dataset/annotations/instances_{split}.json",
+        var gtIndex = await new CocoSplit(container, version, split).ReadAsync(
+            blobReader,
             cancellationToken
         ) ?? throw new KeyNotFoundException("Ground-truth COCO annotations not found.");
 

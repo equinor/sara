@@ -4,6 +4,7 @@ import type { BenchmarkResult } from "../../../../api/benchmarkClient";
 import DashboardPanel from "../../../../components/DashboardPanel";
 import { ErrorText, TableScroller } from "../../../../components/Styles";
 import TableSkeleton from "../../../../components/TableSkeleton";
+import { DatasetStatus } from "../../../datasets/DatasetStatus";
 import {
   benchmarkRunDetailPath,
   collectPrimaryMetricColumns,
@@ -30,22 +31,24 @@ export default function BenchmarkResultsTable({
 }: BenchmarkResultsTableProps) {
   const navigate = useNavigate();
 
-  const manifests = new Set(
-    results.map((r) => r.run?.dataset.manifest_sha256).filter(Boolean)
-  );
+  const manifests = new Set(results.map((r) => r.run?.dataset.manifest_sha256).filter(Boolean));
   const protocols = new Set(results.map((r) => r.run?.protocol).filter(Boolean));
   const metricColumns = collectPrimaryMetricColumns(results);
-  const totalColumns = 6 + metricColumns.length;
-  const title = version
-    ? `Saved results (${datasetId} / ${version} / ${split})`
-    : "Saved results";
+  const totalColumns = 7 + metricColumns.length;
+  const title = version ? `Saved results (${datasetId} / ${version} / ${split})` : "Saved results";
 
   return (
     <DashboardPanel title={title}>
+      {results.some((result) => result.run?.dataset.status === "draft") && (
+        <Typography variant="body_short" style={{ marginBottom: "0.75rem" }}>
+          Draft results are provisional and cover reviewed images only. Do not compare them with
+          published results.
+        </Typography>
+      )}
       {(manifests.size > 1 || protocols.size > 1) && (
         <Typography variant="caption" style={{ display: "block", marginBottom: "0.5rem" }}>
-          Runs below use different dataset checksums or evaluation protocols; compare only
-          runs with matching manifest SHA-256 and protocol.
+          Runs below use different dataset checksums or evaluation protocols; compare only runs with
+          matching manifest SHA-256 and protocol.
         </Typography>
       )}
       <TableScroller>
@@ -53,6 +56,7 @@ export default function BenchmarkResultsTable({
           <Table.Head>
             <Table.Row>
               <Table.Cell>Run ID</Table.Cell>
+              <Table.Cell>Dataset at run time</Table.Cell>
               <Table.Cell>Config</Table.Cell>
               <Table.Cell>Artifact</Table.Cell>
               <Table.Cell>Hardware</Table.Cell>
@@ -76,14 +80,9 @@ export default function BenchmarkResultsTable({
               results.map((result) => {
                 const configSummary = formatConfigurationSummary(result.run?.configuration);
                 const metricsByKey = new Map(
-                  (result.metrics?.summary_metrics ?? []).map((m) => [m.key, m])
+                  (result.metrics?.summary_metrics ?? []).map((m) => [m.key, m]),
                 );
-                const detailPath = benchmarkRunDetailPath(
-                  datasetId,
-                  version,
-                  split,
-                  result.runId
-                );
+                const detailPath = benchmarkRunDetailPath(datasetId, version, split, result.runId);
 
                 return (
                   <Table.Row
@@ -93,13 +92,14 @@ export default function BenchmarkResultsTable({
                   >
                     <Table.Cell>{result.runId}</Table.Cell>
                     <Table.Cell>
+                      <DatasetStatus status={result.run?.dataset.status} result />
+                    </Table.Cell>
+                    <Table.Cell>
                       {configSummary ? (
                         <>
                           <div>{configSummary.primary}</div>
                           {configSummary.details && (
-                            <Typography variant="caption">
-                              {configSummary.details}
-                            </Typography>
+                            <Typography variant="caption">{configSummary.details}</Typography>
                           )}
                         </>
                       ) : (

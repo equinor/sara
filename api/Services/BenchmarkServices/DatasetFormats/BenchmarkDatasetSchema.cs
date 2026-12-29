@@ -44,7 +44,8 @@ public sealed record BenchmarkDatasetSchema(string Format, int SchemaVersion)
             );
         }
 
-        if (raw.SchemaVersion != 1)
+        var expectedVersion = normalizedFormat == BenchmarkDatasetFormat.Thermal ? 1 : 2;
+        if (raw.SchemaVersion != expectedVersion)
         {
             throw new InvalidOperationException(
                 $"Unsupported dataset schema_version '{raw.SchemaVersion}' in '{container}/{BlobName}'."

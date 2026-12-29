@@ -94,7 +94,10 @@ export function drawCocoAnnotations(
   color: OverlayColor,
   options: { showMasks: boolean; showBoxes: boolean }
 ) {
-  if (options.showMasks) {
+  const hasMasks = annotations.some(({ segmentation }) =>
+    Array.isArray(segmentation) ? segmentation.length > 0 : isRleSegmentation(segmentation)
+  );
+  if (options.showMasks && hasMasks) {
     const maskCanvas = document.createElement("canvas");
     maskCanvas.width = width;
     maskCanvas.height = height;

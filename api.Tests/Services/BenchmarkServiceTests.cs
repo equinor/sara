@@ -341,8 +341,8 @@ public class BenchmarkServiceTests
             {
               "categories": [{ "id": 1, "name": "person" }],
               "images": [
-                { "id": 1, "file_name": "empty.png", "width": 100, "height": 100 },
-                { "id": 2, "file_name": "sample.png", "width": 100, "height": 100 }
+                { "id": 1, "file_name": "raw-source-data/empty.png", "width": 100, "height": 100 },
+                { "id": 2, "file_name": "raw-source-data/sample.png", "width": 100, "height": 100 }
               ],
               "annotations": [
                 { "id": 10, "image_id": 2, "category_id": 1, "bbox": [1, 2, 3, 4] }
@@ -354,25 +354,31 @@ public class BenchmarkServiceTests
         storage.Put(
             "anonymizer",
             "schema.json",
-            Encoding.UTF8.GetBytes("""{"format":"coco","schema_version":1}""")
+            Encoding.UTF8.GetBytes("""{"format":"coco","schema_version":2}""")
         );
         storage.Put(
             "rain-drop-detection",
             "schema.json",
-            Encoding.UTF8.GetBytes("""{"format":"coco","schema_version":1}""")
+            Encoding.UTF8.GetBytes("""{"format":"coco","schema_version":2}""")
         );
         storage.Put(
             "thermal-reading",
             "schema.json",
             Encoding.UTF8.GetBytes("""{"format":"thermal","schema_version":1}""")
         );
-        storage.Put("anonymizer", "v001/dataset/manifest.json", Encoding.UTF8.GetBytes("{}"));
+        storage.Put(
+            "anonymizer",
+            "v001/dataset/manifest.json",
+            Encoding.UTF8.GetBytes(
+                """{"version":"v001","schema_version":2,"status":"draft","media_root":"container","splits":{"val":{}}}"""
+            )
+        );
         storage.Put(
             "anonymizer",
             "v001/dataset/annotations/instances_val.json",
             Encoding.UTF8.GetBytes(cocoJson)
         );
-        storage.Put("anonymizer", "v001/dataset/images/val/sample.png", pngBytes);
+        storage.Put("anonymizer", "raw-source-data/sample.png", pngBytes);
 
         var (service, _) = CreateService(storage);
         var ct = TestContext.Current.CancellationToken;
@@ -408,7 +414,7 @@ public class BenchmarkServiceTests
         storage.Put(
             "rain-drop-detection",
             "schema.json",
-            Encoding.UTF8.GetBytes("""{"format":"coco","schema_version":1}""")
+            Encoding.UTF8.GetBytes("""{"format":"coco","schema_version":2}""")
         );
         var (service, _) = CreateService(storage);
         var ct = TestContext.Current.CancellationToken;
@@ -449,13 +455,27 @@ public class BenchmarkServiceTests
     {
         private readonly Dictionary<string, byte[]> _blobs = new(StringComparer.Ordinal);
 
+        public Task<string> GetETagAsync(
+            BlobStorageLocation location,
+            CancellationToken cancellationToken
+        ) => Task.FromResult("mock");
+
+        public Task<BlobPage> ListBlobNamesAsync(
+            BlobStorageLocation prefix,
+            string? continuationToken,
+            CancellationToken cancellationToken
+        ) => Task.FromResult(new BlobPage([], null));
+
         public void Put(string container, string blobName, byte[] content) =>
             _blobs[$"{container}/{blobName}"] = content;
 
         public bool Contains(string container, string blobName) =>
             _blobs.ContainsKey($"{container}/{blobName}");
 
-        public Task<MemoryStream> DownloadBlobAsync(BlobStorageLocation location)
+        public Task<MemoryStream> DownloadBlobAsync(
+            BlobStorageLocation location,
+            string? versionId = null
+        )
         {
             if (!_blobs.TryGetValue($"{location.BlobContainer}/{location.BlobName}", out var data))
             {

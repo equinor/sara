@@ -96,10 +96,22 @@ public sealed class BenchmarkService(
         CancellationToken cancellationToken = default
     )
     {
-        var tasks = _options.Definitions.Select(def =>
-            BuildDatasetDtoAsync(def, cancellationToken)
-        );
-        return await Task.WhenAll(tasks);
+        var tasks = _options.Definitions.Select(async definition =>
+        {
+            try
+            {
+                return await BuildDatasetDtoAsync(definition, cancellationToken);
+            }
+            catch (InvalidOperationException ex)
+                when (ex.InnerException is Azure.RequestFailedException { Status: 404 })
+            {
+                return null;
+            }
+        });
+        var available = (await Task.WhenAll(tasks)).OfType<BenchmarkDatasetDto>().ToList();
+        if (available.Count == 0 && _options.Definitions.Count > 0)
+            throw new InvalidOperationException("No configured dataset has a schema.json file.");
+        return available;
     }
 
     public async Task<IReadOnlyList<BenchmarkJobDto>> GetJobsAsync(
@@ -611,7 +623,5 @@ public sealed class BenchmarkService(
     }
 
     private BenchmarkDefinition ResolveDefinition(string datasetId) =>
-        _options.Definitions.FirstOrDefault(d =>
-            string.Equals(d.Id, datasetId, StringComparison.OrdinalIgnoreCase)
-        ) ?? throw new ArgumentException($"Unknown benchmark dataset '{datasetId}'.");
+        _options.ResolveDefinition(datasetId);
 }

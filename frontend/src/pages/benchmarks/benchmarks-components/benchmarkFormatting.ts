@@ -144,7 +144,7 @@ export function shortArtifact(artifact: string): string {
 }
 
 export function benchmarkProjectPath(datasetId: string): string {
-  return `/benchmarks/${encodeURIComponent(datasetId)}`;
+  return `/datasets/${encodeURIComponent(datasetId)}/benchmarks`;
 }
 
 export function benchmarkRunDetailPath(
@@ -153,5 +153,5 @@ export function benchmarkRunDetailPath(
   split: string,
   runId: string
 ): string {
-  return `/benchmarks/${encodeURIComponent(datasetId)}/${encodeURIComponent(version)}/${encodeURIComponent(split)}/${encodeURIComponent(runId)}`;
+  return `${benchmarkProjectPath(datasetId)}/${encodeURIComponent(version)}/${encodeURIComponent(split)}/${encodeURIComponent(runId)}`;
 }

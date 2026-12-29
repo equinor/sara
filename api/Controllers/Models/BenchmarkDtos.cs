@@ -78,7 +78,10 @@ public record BenchmarkRunDatasetDto(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("version")] string Version,
     [property: JsonPropertyName("split")] string Split,
-    [property: JsonPropertyName("manifest_sha256")] string ManifestSha256
+    [property: JsonPropertyName("manifest_sha256")] string ManifestSha256,
+    [property: JsonPropertyName("status")] string? Status = null,
+    [property: JsonPropertyName("total_images")] int? TotalImages = null,
+    [property: JsonPropertyName("reviewed_images")] int? ReviewedImages = null
 );
 
 public record BenchmarkExecutionDto(

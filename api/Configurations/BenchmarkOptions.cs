@@ -11,6 +11,11 @@ public class BenchmarkOptions
     public int CacheEntryTtlMinutes { get; set; } = DefaultCacheEntryTtlMinutes;
 
     public List<BenchmarkDefinition> Definitions { get; set; } = [];
+
+    public BenchmarkDefinition ResolveDefinition(string datasetId) =>
+        Definitions.FirstOrDefault(d =>
+            string.Equals(d.Id, datasetId, StringComparison.OrdinalIgnoreCase)
+        ) ?? throw new ArgumentException($"Unknown benchmark dataset '{datasetId}'.");
 }
 
 public class BenchmarkDefinition
