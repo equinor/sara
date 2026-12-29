@@ -6,8 +6,8 @@ import styled from "styled-components";
 import { useBenchmarkDatasets } from "../../api/benchmarkClient";
 import PageHeader from "../../components/PageHeader";
 import { ErrorText, Surface } from "../../components/Styles";
-import { benchmarkProjectPath } from "./benchmarks-components/benchmarkFormatting";
-import BenchmarkProjectCard from "./benchmarks-components/projects/BenchmarkProjectCard";
+import { benchmarkProjectPath } from "../benchmarks/benchmarks-components/benchmarkFormatting";
+import DatasetCard from "../benchmarks/benchmarks-components/projects/BenchmarkProjectCard";
 
 const CardsGrid = styled.div`
   display: grid;
@@ -20,9 +20,9 @@ const SkeletonCard = styled(Surface)`
   background: ${tokens.colors.ui.background__light.hex};
 `;
 
-export default function BenchmarksPage() {
+export default function DatasetProjects() {
   const navigate = useNavigate();
-  const datasetsQuery = useBenchmarkDatasets();
+  const datasetsQuery = useBenchmarkDatasets(30_000);
   const [refreshToken, setRefreshToken] = useState(0);
 
   const datasets = datasetsQuery.data ?? [];
@@ -33,11 +33,7 @@ export default function BenchmarksPage() {
   };
 
   return (
-    <PageHeader
-      title="Benchmarks"
-      loading={datasetsQuery.isFetching}
-      onRefresh={handleRefresh}
-    >
+    <PageHeader title="Datasets" loading={datasetsQuery.isFetching} onRefresh={handleRefresh}>
       {datasetsQuery.error && (
         <ErrorText variant="body_short" style={{ marginBottom: "1rem" }}>
           {datasetsQuery.error.message}
@@ -50,11 +46,11 @@ export default function BenchmarksPage() {
           <SkeletonCard />
         </CardsGrid>
       ) : datasets.length === 0 ? (
-        <Typography variant="body_short">No benchmark projects configured.</Typography>
+        <Typography variant="body_short">No datasets available.</Typography>
       ) : (
         <CardsGrid>
           {datasets.map((dataset) => (
-            <BenchmarkProjectCard
+            <DatasetCard
               key={dataset.id}
               dataset={dataset}
               refreshToken={refreshToken}

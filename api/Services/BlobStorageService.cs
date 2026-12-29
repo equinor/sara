@@ -7,9 +7,17 @@ using Azure.Storage.Sas;
 
 namespace api.Services;
 
+public record BlobPage(IReadOnlyList<string> Names, string? ContinuationToken);
+
 public interface IBlobStorageService
 {
-    Task<MemoryStream> DownloadBlobAsync(BlobStorageLocation location);
+    Task<string> GetETagAsync(BlobStorageLocation location, CancellationToken cancellationToken);
+    Task<BlobPage> ListBlobNamesAsync(
+        BlobStorageLocation prefix,
+        string? continuationToken,
+        CancellationToken cancellationToken
+    );
+    Task<MemoryStream> DownloadBlobAsync(BlobStorageLocation location, string? versionId = null);
     Task UploadBlobAsync(BlobStorageLocation destination, Stream content, string contentType);
     Task DeleteBlobAsync(
         BlobStorageLocation location,
@@ -41,9 +49,48 @@ public class BlobStorageService(
     /// it must outlive this; see UserDelegationKeyProvider.
     public static readonly TimeSpan SasLifetime = TimeSpan.FromHours(1);
 
-    public async Task<MemoryStream> DownloadBlobAsync(BlobStorageLocation location)
+    public async Task<string> GetETagAsync(
+        BlobStorageLocation location,
+        CancellationToken cancellationToken
+    )
+    {
+        var properties = await GetValidatedBlobClient(location)
+            .GetPropertiesAsync(cancellationToken: cancellationToken);
+        return properties.Value.ETag.ToString();
+    }
+
+    public async Task<BlobPage> ListBlobNamesAsync(
+        BlobStorageLocation prefix,
+        string? continuationToken,
+        CancellationToken cancellationToken
+    )
+    {
+        var container = CreateBlobServiceClient(prefix.StorageAccount)
+            .GetBlobContainerClient(prefix.BlobContainer);
+        var blobs = container.GetBlobsAsync(
+            BlobTraits.None,
+            BlobStates.None,
+            prefix.BlobName,
+            cancellationToken
+        );
+        await foreach (var page in blobs.AsPages(continuationToken, 100))
+        {
+            return new BlobPage(
+                page.Values.Select(blob => blob.Name).ToArray(),
+                page.ContinuationToken
+            );
+        }
+        return new BlobPage([], null);
+    }
+
+    public async Task<MemoryStream> DownloadBlobAsync(
+        BlobStorageLocation location,
+        string? versionId = null
+    )
     {
         var blobClient = GetValidatedBlobClient(location);
+        if (versionId is not null)
+            blobClient = blobClient.WithVersion(versionId);
 
         var stream = new MemoryStream();
         await blobClient.DownloadToAsync(stream);

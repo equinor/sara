@@ -26,7 +26,9 @@ import FeedbackPage from "./pages/feedback";
 import ReferencePolygonImagesPage from "./pages/reference-images";
 import CreateReferencePolygonMetadataPage from "./pages/reference-images/create";
 import ReferencePolygonMetadataDetailPage from "./pages/reference-images/detail";
-import BenchmarksPage from "./pages/benchmarks";
+import DatasetProjects from "./pages/datasets/DatasetProjects";
+import DatasetProject from "./pages/datasets/DatasetProject";
+import LabellingPage from "./pages/datasets/LabellingPage";
 import BenchmarkProjectPage from "./pages/benchmarks/project";
 import BenchmarkDetailPage from "./pages/benchmarks/detail";
 import BenchmarkImageDetailPage from "./pages/benchmarks/image-detail";
@@ -56,7 +58,7 @@ const TABS: TabDefinition[] = [
   { path: "/workflows", label: "Workflows" },
   { path: "/feedback", label: "Analysis Feedback" },
   { path: "/reference-images", label: "Reference Images" },
-  { path: "/benchmarks", label: "Benchmarks", adminOnly: true },
+  { path: "/datasets", label: "Datasets", adminOnly: true },
 ];
 
 function App() {
@@ -169,17 +171,18 @@ function App() {
                 element={<ReferencePolygonMetadataDetailPage />}
               />
 
-              <Route path="/benchmarks" element={requireAdmin(tabbed(<BenchmarksPage />))} />
+              <Route path="/datasets" element={requireAdmin(tabbed(<DatasetProjects />))} />
+              <Route path="/datasets/:datasetId" element={requireAdmin(tabbed(<DatasetProject />))}>
+                <Route index element={<Navigate replace to="benchmarks" />} />
+                <Route path="benchmarks" element={<BenchmarkProjectPage />} />
+                <Route path="labelling" element={<LabellingPage />} />
+              </Route>
               <Route
-                path="/benchmarks/:datasetId"
-                element={requireAdmin(tabbed(<BenchmarkProjectPage />))}
-              />
-              <Route
-                path="/benchmarks/:datasetId/:version/:split/:runId"
+                path="/datasets/:datasetId/benchmarks/:version/:split/:runId"
                 element={requireAdmin(<BenchmarkDetailPage />)}
               />
               <Route
-                path="/benchmarks/:datasetId/:version/:split/:runId/images/:imageId"
+                path="/datasets/:datasetId/benchmarks/:version/:split/:runId/images/:imageId"
                 element={requireAdmin(<BenchmarkImageDetailPage />)}
               />
             </Routes>
@@ -210,7 +213,9 @@ function TabbedLayout({
       </Tabs.List>
       <Tabs.Panels>
         {tabs.map((t, i) => (
-          <Tabs.Panel key={t.path}>{activeTab === i ? children : null}</Tabs.Panel>
+          <Tabs.Panel key={t.path} style={t.path.startsWith("/datasets") ? { padding: 0 } : undefined}>
+            {activeTab === i ? children : null}
+          </Tabs.Panel>
         ))}
       </Tabs.Panels>
     </Tabs>

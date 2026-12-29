@@ -16,7 +16,21 @@ public class BlobStorageServiceMock : IBlobStorageService
     public string BlobContent { get; set; } = "";
     public bool DownloadNotFound { get; set; }
 
-    public Task<MemoryStream> DownloadBlobAsync(BlobStorageLocation location)
+    public Task<string> GetETagAsync(
+        BlobStorageLocation location,
+        CancellationToken cancellationToken
+    ) => Task.FromResult("mock");
+
+    public Task<BlobPage> ListBlobNamesAsync(
+        BlobStorageLocation prefix,
+        string? continuationToken,
+        CancellationToken cancellationToken
+    ) => Task.FromResult(new BlobPage([], null));
+
+    public Task<MemoryStream> DownloadBlobAsync(
+        BlobStorageLocation location,
+        string? versionId = null
+    )
     {
         if (DownloadNotFound)
             throw new RequestFailedException(404, "The specified blob does not exist.");

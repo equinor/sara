@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using api.Controllers.Models;
+using api.Services.DatasetServices;
 
 namespace api.Services.BenchmarkServices.DatasetFormats;
 
@@ -13,7 +14,8 @@ public record CocoImageEntry(
     int Height,
     int? VideoId = null,
     string? VideoName = null,
-    int? FrameIndex = null
+    int? FrameIndex = null,
+    string? LabelStatus = null
 );
 
 public sealed class BenchmarkCocoIndex
@@ -46,9 +48,15 @@ public sealed class BenchmarkCocoIndex
     public bool IsIgnoredAnnotation(int annotationId) =>
         _ignoredAnnotationIds.Contains(annotationId);
 
-    public static async Task<BenchmarkCocoIndex> ParseAsync(
+    public static Task<BenchmarkCocoIndex> ParseAsync(
         Stream stream,
         CancellationToken cancellationToken = default
+    ) => ParseLabelsAsync(stream, null, cancellationToken);
+
+    public static async Task<BenchmarkCocoIndex> ParseLabelsAsync(
+        Stream stream,
+        ReviewedImport? imported,
+        CancellationToken cancellationToken
     )
     {
         var raw = await JsonSerializer.DeserializeAsync<RawCocoDataset>(
@@ -57,6 +65,12 @@ public sealed class BenchmarkCocoIndex
         ) ?? throw new JsonException("COCO dataset JSON was null.");
 
         var categories = raw.Categories.ToDictionary(c => c.Id, c => c.Name);
+        var reviewedImport =
+            imported != null
+            && raw.Images.All(img => img.LabelStatus is null)
+            && raw.Images.Count == imported.ImageCount
+            && imported.NegativeCount
+                == raw.Images.Count - raw.Annotations.Select(a => a.ImageId).Distinct().Count();
         var videos = (raw.Videos ?? []).ToDictionary(
             v => v.Id,
             v => new CocoVideoEntry(v.Id, v.Name, v.Width, v.Height)
@@ -77,7 +91,8 @@ public sealed class BenchmarkCocoIndex
                     img.Height,
                     img.VideoId,
                     videoName,
-                    img.FrameIndex
+                    img.FrameIndex,
+                    img.LabelStatus ?? (reviewedImport ? "reviewed" : "unlabelled")
                 );
             }
         );
@@ -197,6 +212,9 @@ public sealed class BenchmarkCocoIndex
 
         [JsonPropertyName("frame_index")]
         public int? FrameIndex { get; set; }
+
+        [JsonPropertyName("label_status")]
+        public string? LabelStatus { get; set; }
     }
 
     private sealed class RawCocoAnnotation

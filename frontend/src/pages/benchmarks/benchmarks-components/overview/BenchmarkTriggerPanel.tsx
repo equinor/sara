@@ -2,6 +2,8 @@ import type { ChangeEvent } from "react";
 import { Button, TextField, Typography } from "@equinor/eds-core-react";
 import styled from "styled-components";
 import type { BenchmarkDataset } from "../../../../api/benchmarkClient";
+import { supportsLabelling, useDatasetVersion } from "../../../../api/datasetClient";
+import { DatasetStatus } from "../../../datasets/DatasetStatus";
 import DashboardPanel from "../../../../components/DashboardPanel";
 import { ErrorText, FilterBar, FilterSelect } from "../../../../components/Styles";
 import { formatMethodLabel, isParameterApplicable } from "../benchmarkFormatting";
@@ -54,12 +56,32 @@ export default function BenchmarkTriggerPanel({
   const devices = dataset?.devices ?? [];
   const methods = dataset?.methods ?? [];
   const visibleParameters = (dataset?.parameters ?? []).filter((param) =>
-    isParameterApplicable(param, method)
+    isParameterApplicable(param, method),
   );
-  const canSubmit = Boolean(dataset && version && split && device && !submitting);
+  const coco = Boolean(dataset && supportsLabelling(dataset.format));
+  const metadata = useDatasetVersion(dataset?.id ?? "", coco ? version : "", split);
+  const info = metadata.data;
+  const incomplete = info?.status === "published" && info.reviewedImages !== info.totalImages;
+  const ready = !coco || (info && !metadata.error && !incomplete && info.reviewedImages > 0);
+  const canSubmit = Boolean(dataset && version && split && device && !submitting && ready);
 
   return (
     <DashboardPanel title="Run benchmark" style={{ marginBottom: "1rem" }}>
+      {metadata.error && <ErrorText variant="body_short">{metadata.error.message}</ErrorText>}
+      {incomplete && (
+        <ErrorText variant="body_short">Published splits must be fully reviewed.</ErrorText>
+      )}
+      {info?.reviewedImages === 0 && (
+        <ErrorText variant="body_short">No reviewed images to benchmark in this split.</ErrorText>
+      )}
+      {info && (
+        <Typography variant="body_short" style={{ marginBottom: "0.75rem" }}>
+          <DatasetStatus status={info.status} /> {info.reviewedImages} / {info.totalImages}{" "}
+          reviewed.{" "}
+          {info.status === "draft" &&
+            "Only reviewed images will be evaluated. Results will be marked provisional."}
+        </Typography>
+      )}
       <FilterBar style={{ marginBottom: error || lastTriggeredWorkflow ? "0.5rem" : 0 }}>
         {versions.length > 0 ? (
           <FilterSelect
@@ -80,9 +102,7 @@ export default function BenchmarkTriggerPanel({
             label="Version"
             value={version}
             placeholder="v001"
-            onChange={(e: ChangeEvent<HTMLInputElement>) =>
-              onVersionChange(e.target.value)
-            }
+            onChange={(e: ChangeEvent<HTMLInputElement>) => onVersionChange(e.target.value)}
           />
         )}
 
@@ -91,9 +111,7 @@ export default function BenchmarkTriggerPanel({
           label="Split"
           value={split}
           placeholder="val"
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            onSplitChange(e.target.value)
-          }
+          onChange={(e: ChangeEvent<HTMLInputElement>) => onSplitChange(e.target.value)}
         />
 
         <FilterSelect
@@ -152,9 +170,7 @@ export default function BenchmarkTriggerPanel({
           label="Run ID (optional)"
           value={runId}
           placeholder="Auto (Argo workflow name)"
-          onChange={(e: ChangeEvent<HTMLInputElement>) =>
-            onRunIdChange(e.target.value)
-          }
+          onChange={(e: ChangeEvent<HTMLInputElement>) => onRunIdChange(e.target.value)}
         />
 
         <SubmitButton onClick={onSubmit} disabled={!canSubmit}>

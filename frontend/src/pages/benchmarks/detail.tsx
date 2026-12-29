@@ -31,6 +31,7 @@ import BenchmarkPerImageTable from "./benchmarks-components/run-detail/Benchmark
 import { resolveOrderedPerImageRows } from "./benchmarks-components/run-detail/benchmarkPerImageTableLogic";
 import BenchmarkPredictionScatterPanel from "./benchmarks-components/run-detail/BenchmarkPredictionScatterPanel";
 import BenchmarkRunMetadataPanel from "./benchmarks-components/run-detail/BenchmarkRunMetadataPanel";
+import { BenchmarkStatus } from "../datasets/DatasetStatus";
 import BenchmarkRunSummaryCards from "./benchmarks-components/run-detail/BenchmarkRunSummaryCards";
 
 const ControlsRow = styled.div<{ $hasTwoColumns: boolean }>`
@@ -126,11 +127,12 @@ export default function BenchmarkDetailPage() {
       loading={detailQuery.isFetching}
       onRefresh={handleRefresh}
     >
+      <BenchmarkStatus dataset={detail?.run?.dataset} />
       <div style={{ marginBottom: "1rem" }}>
         <Button
           variant="ghost"
           onClick={() =>
-            navigate(datasetId ? benchmarkProjectPath(datasetId) : "/benchmarks")
+            navigate(datasetId ? `${benchmarkProjectPath(datasetId)}?${new URLSearchParams({version, split})}` : "/datasets")
           }
         >
           ← Back to {projectLabel || "Benchmarks"}

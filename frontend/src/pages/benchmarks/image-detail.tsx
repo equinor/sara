@@ -1,4 +1,7 @@
 import { useMemo } from "react";
+import { Button } from "@equinor/eds-core-react";
+import { labellingPath, supportsLabelling } from "../../api/datasetClient";
+import { BenchmarkStatus } from "../datasets/DatasetStatus";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
   useBenchmarkImageComparison,
@@ -263,6 +266,12 @@ export default function BenchmarkImageDetailPage() {
       loading={isLoading}
       onRefresh={handleRefresh}
     >
+      <BenchmarkStatus dataset={runDetailQuery.data?.run?.dataset} />
+      {comparison && supportsLabelling(comparison.format) && (
+        <Button variant="ghost" onClick={() => navigate(labellingPath(datasetId, {version, split, image: imageIdParam}))}>
+          Open in labelling
+        </Button>
+      )}
       <BenchmarkImageHeaderBar
         runId={runId}
         columns={comparison?.summaryColumns ?? []}
