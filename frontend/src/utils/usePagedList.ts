@@ -24,16 +24,16 @@ function readStoredPageSize(key: string): number {
  */
 const EMPTY_ARRAY_KEYS: readonly string[] = [];
 
-export function usePagedList<T, F extends object>(
+export function usePagedList<T, F extends object, R extends PagedResponse<T> = PagedResponse<T>>(
   resource: PagedResource,
   storageKey: string,
-  filterKeys: (keyof F & string)[],
+  filterKeys: readonly (keyof F & string)[],
   fetcher: (
     pageNumber: number,
     pageSize: number,
     filters: F,
     signal?: AbortSignal
-  ) => Promise<PagedResponse<T>>,
+  ) => Promise<R>,
   arrayFilterKeys?: readonly (keyof F & string)[]
 ) {
   const [searchParams, setSearchParams] = useSearchParams();

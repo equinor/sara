@@ -134,6 +134,12 @@ export default function SourceBrowser({
     query.set("file", name);
     setParams(query, { replace });
   }
+  function page(cursor: string) {
+    const query = new URLSearchParams(params);
+    query.set("folder", folder);
+    query.set("cursor", cursor);
+    setParams(query);
+  }
   if (sources.error) return <ErrorText>{sources.error.message}</ErrorText>;
   if (sources.isLoading) return <Progress.Circular size={32} />;
   if (file && names.includes(file) && isVideo(file))
@@ -184,7 +190,7 @@ export default function SourceBrowser({
             variant="ghost"
             disabled={!cursor}
             onClick={() => {
-              setParams({ folder, cursor: previous[previous.length - 1] ?? "" });
+              page(previous[previous.length - 1] ?? "");
               setPrevious(previous.slice(0, -1));
             }}
           >
@@ -196,7 +202,7 @@ export default function SourceBrowser({
             onClick={() => {
               if (next) {
                 setPrevious([...previous, cursor]);
-                setParams({ folder, cursor: next });
+                page(next);
               }
             }}
           >

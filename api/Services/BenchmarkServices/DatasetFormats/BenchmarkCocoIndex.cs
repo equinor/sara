@@ -5,7 +5,16 @@ using api.Services.DatasetServices;
 
 namespace api.Services.BenchmarkServices.DatasetFormats;
 
-public record CocoVideoEntry(int Id, string Name, int? Width = null, int? Height = null);
+public record CocoVideoEntry(
+    int Id,
+    string Name,
+    int? Width = null,
+    int? Height = null,
+    string? Source = null,
+    LabellingWorkflow? Labelling = null,
+    double? Fps = null,
+    double? Duration = null
+);
 
 public record CocoImageEntry(
     int Id,
@@ -15,7 +24,10 @@ public record CocoImageEntry(
     int? VideoId = null,
     string? VideoName = null,
     int? FrameIndex = null,
-    string? LabelStatus = null
+    string? LabelStatus = null,
+    bool ConfirmedNegative = false,
+    bool? Synthetic = null,
+    LabellingWorkflow? Labelling = null
 );
 
 public sealed class BenchmarkCocoIndex
@@ -73,7 +85,16 @@ public sealed class BenchmarkCocoIndex
                 == raw.Images.Count - raw.Annotations.Select(a => a.ImageId).Distinct().Count();
         var videos = (raw.Videos ?? []).ToDictionary(
             v => v.Id,
-            v => new CocoVideoEntry(v.Id, v.Name, v.Width, v.Height)
+            v => new CocoVideoEntry(
+                v.Id,
+                v.Name,
+                v.Width,
+                v.Height,
+                v.Source,
+                v.Labelling,
+                v.Fps,
+                v.Duration
+            )
         );
         var images = raw.Images.ToDictionary(
             img => img.Id,
@@ -92,7 +113,10 @@ public sealed class BenchmarkCocoIndex
                     img.VideoId,
                     videoName,
                     img.FrameIndex,
-                    img.LabelStatus ?? (reviewedImport ? "reviewed" : "unlabelled")
+                    img.LabelStatus ?? (reviewedImport ? "reviewed" : "unlabelled"),
+                    img.ConfirmedNegative,
+                    img.Synthetic,
+                    img.Labelling
                 );
             }
         );
@@ -171,6 +195,20 @@ public sealed class BenchmarkCocoIndex
 
     private sealed class RawCocoVideo
     {
+        [JsonPropertyName("fps")]
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public double? Fps { get; set; }
+
+        [JsonPropertyName("duration_seconds")]
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public double? Duration { get; set; }
+
+        [JsonPropertyName("source")]
+        public string? Source { get; set; }
+
+        [JsonPropertyName("labelling")]
+        public LabellingWorkflow? Labelling { get; set; }
+
         [JsonPropertyName("id")]
         public int Id { get; set; }
 
@@ -195,6 +233,15 @@ public sealed class BenchmarkCocoIndex
 
     private sealed class RawCocoImage
     {
+        [JsonPropertyName("confirmed_negative")]
+        public bool ConfirmedNegative { get; set; }
+
+        [JsonPropertyName("synthetic")]
+        public bool? Synthetic { get; set; }
+
+        [JsonPropertyName("labelling")]
+        public LabellingWorkflow? Labelling { get; set; }
+
         [JsonPropertyName("id")]
         public int Id { get; set; }
 

@@ -27,11 +27,20 @@ interface Props {
   revision: string;
   sequence: Sequence;
   index: number;
-  onChange: (key: string) => void;
+  onChange: (key: string, index: number) => void;
+  onReady?: (image?: string) => void;
   onFullscreen: () => void;
 }
 
-export default function Viewer({ path, revision, sequence, index, onChange, onFullscreen }: Props) {
+export default function Viewer({
+  path,
+  revision,
+  sequence,
+  index,
+  onChange,
+  onFullscreen,
+  onReady,
+}: Props) {
   const { frames, video } = sequence;
   const [playhead, setPlayhead] = useState<number | null>(null);
   const [fps, setFps] = useState(5);
@@ -51,6 +60,16 @@ export default function Viewer({ path, revision, sequence, index, onChange, onFu
   const [boxes, setBoxes] = useState(true);
   const [masks, setMasks] = useState(true);
   const [opacity, setOpacity] = useState(40);
+
+  useEffect(() => {
+    onReady?.(ready && !error && !playing ? image.fileName : undefined);
+  }, [onReady, image.fileName, playing, ready, error]);
+
+  useEffect(() => {
+    select(undefined);
+    hover(undefined);
+    setHidden(new Set());
+  }, [image.fileName]);
 
   const categories = useMemo(
     () => [
@@ -79,7 +98,7 @@ export default function Viewer({ path, revision, sequence, index, onChange, onFu
   function jump(target: number) {
     if (!frames[target]) return;
     setPlayhead(null);
-    onChange(mediaKey(frames[target]));
+    onChange(mediaKey(frames[target]), target);
   }
   function togglePlayback() {
     if (playing) jump(current);

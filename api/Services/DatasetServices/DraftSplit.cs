@@ -46,6 +46,7 @@ internal sealed class DraftSplit
                 ["label_status"] = "unlabelled",
             };
         image["id"] = images.Count + 1;
+        image.Remove("labelling");
         if (source.Video)
         {
             image["video_id"] = videos.Count;

@@ -93,7 +93,11 @@ export default function ProjectOverview() {
         <Row>
           <Typography variant="h3">{project.label}</Typography>
           {supported && (
-            <Button as={Link} to={labellingPath(project.id)} variant="outlined">
+            <Button
+              as={Link}
+              to={labellingPath(project.id, { folder: "raw-source-data" })}
+              variant="outlined"
+            >
               Browse source media
             </Button>
           )}
@@ -160,7 +164,7 @@ export default function ProjectOverview() {
                     <Table.Cell>Splits</Table.Cell>
                     <Table.Cell>Images / frames</Table.Cell>
                     <Table.Cell>Annotations</Table.Cell>
-                    <Table.Cell>Labelling progress</Table.Cell>
+                  <Table.Cell>Approval progress</Table.Cell>
                   </>
                 )}
                 <Table.Cell>Actions</Table.Cell>
@@ -264,7 +268,7 @@ function VersionRow({
         <Table.Cell>
           <Inline>
             {supported && (
-              <Button as={Link} variant="ghost" to={labellingPath(project.id, params)}>
+              <Button as={Link} variant="ghost" to={labellingPath(project.id, { version })}>
                 Labelling
               </Button>
             )}

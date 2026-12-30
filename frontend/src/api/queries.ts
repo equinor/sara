@@ -6,6 +6,7 @@ import {
 } from "./client";
 
 export type PagedResource =
+  | `dataset-media:${string}`
   | "inspection-records"
   | "analyses"
   | "analysis-groups"

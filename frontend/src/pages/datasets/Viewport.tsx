@@ -8,6 +8,7 @@ import type { DatasetImage } from "../../api/datasetClient";
 import AnnotationOverlay from "../../components/AnnotationOverlay";
 import type { OverlayColor } from "../../utils/cocoMask";
 import { pickObject } from "./objects";
+import { frameStatus } from "./sequences";
 import FrameCanvas from "./FrameCanvas";
 
 Icon.add({ fullscreen, mouse, pan_tool, select_all, zoom_in, zoom_out });
@@ -233,7 +234,7 @@ export default function Viewport({
         <small>
           {image.labelStatus && (
             <strong style={{ textTransform: "capitalize" }}>
-              {image.labelStatus.replace("_", " ")} ·{" "}
+              {frameStatus(image)} ·{" "}
             </strong>
           )}
           {image.fileName} {width && height ? ` · ${width} × ${height}` : ""}{" "}
