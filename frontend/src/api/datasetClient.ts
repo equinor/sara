@@ -28,9 +28,13 @@ export function supportsLabelling(format: string) {
   return format === "coco" || format === "kwcoco";
 }
 
+export function datasetPath(datasetId: string) {
+  return `/datasets/${encodeURIComponent(datasetId)}`;
+}
+
 export function labellingPath(datasetId: string, params?: Record<string, string>) {
   const query = params ? `?${new URLSearchParams(params)}` : "";
-  return `/datasets/${encodeURIComponent(datasetId)}/labelling${query}`;
+  return `${datasetPath(datasetId)}/labelling${query}`;
 }
 
 export function useDatasetVersion(datasetId: string, version: string, split: string | null) {

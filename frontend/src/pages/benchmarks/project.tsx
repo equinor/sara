@@ -8,6 +8,7 @@ import {
   useBenchmarkResults,
   useTriggerBenchmark,
 } from "../../api/benchmarkClient";
+import { supportsLabelling, useDatasetVersion } from "../../api/datasetClient";
 import PageHeader from "../../components/PageHeader";
 import { ErrorText } from "../../components/Styles";
 import { isParameterApplicable } from "./benchmarks-components/benchmarkFormatting";
@@ -40,7 +41,11 @@ export default function BenchmarkProjectPage() {
   const resolvedDatasetId = selectedDataset?.id ?? "";
 
   const version = params.get("version") ?? selectedDataset?.versions[0] ?? "v001";
-  const split = params.get("split") ?? selectedDataset?.defaultSplit ?? "val";
+  const coco = selectedDataset && supportsLabelling(selectedDataset.format);
+  const requestedSplit = params.get("split");
+  const metadata = useDatasetVersion(resolvedDatasetId, coco ? version : "", requestedSplit);
+  const defaultSplit = coco ? metadata.data?.split ?? "" : selectedDataset?.defaultSplit ?? "val";
+  const split = requestedSplit || defaultSplit;
   const [device, setDevice] = useState("gpu");
   const [method, setMethod] = useState("");
   const [parameterValues, setParameterValues] = useState<Record<string, string>>({});
@@ -175,6 +180,7 @@ export default function BenchmarkProjectPage() {
         <>
           <BenchmarkTriggerPanel
             dataset={selectedDataset}
+            metadata={metadata}
             version={version}
             split={split}
             device={device}
@@ -184,7 +190,7 @@ export default function BenchmarkProjectPage() {
             submitting={triggerMutation.isPending}
             error={triggerValidationError ?? triggerMutation.error?.message ?? null}
             lastTriggeredWorkflow={lastTriggeredWorkflow}
-            onVersionChange={(value) => setParams({version: value, split}, {replace: true})}
+            onVersionChange={(value) => setParams(coco ? {version: value} : {version: value, split}, {replace: true})}
             onSplitChange={(value) => setParams({version, split: value}, {replace: true})}
             onDeviceChange={setDevice}
             onMethodChange={handleMethodChange}

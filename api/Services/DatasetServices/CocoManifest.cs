@@ -11,7 +11,11 @@ public record CocoManifest(
     Dictionary<string, string> Pins,
     bool ChecksumPinned,
     Dictionary<string, ReviewedImport> Imports,
-    string Revision
+    string Revision,
+    string? Description,
+    string? ParentVersion,
+    string? CreatedAt,
+    string? CreatedBy
 )
 {
     public string? MediaVersion(string path)
@@ -81,7 +85,13 @@ public record CocoManifest(
             pins,
             checksumPinned,
             ReadImports(root, splits),
-            revision
+            revision,
+            root.TryGetProperty("description", out var description)
+                ? description.GetString()
+                : null,
+            root.TryGetProperty("parent_version", out var parent) ? parent.GetString() : null,
+            root.TryGetProperty("created_at", out var date) ? date.GetString() : null,
+            root.TryGetProperty("created_by", out var author) ? author.GetString() : null
         );
     }
 

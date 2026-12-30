@@ -11,6 +11,7 @@ public record BlobPage(IReadOnlyList<string> Names, string? ContinuationToken);
 
 public interface IBlobStorageService
 {
+    BlobContainerClient GetContainerClient(string account, string container);
     Task<string> GetETagAsync(BlobStorageLocation location, CancellationToken cancellationToken);
     Task<BlobPage> ListBlobNamesAsync(
         BlobStorageLocation prefix,
@@ -49,6 +50,9 @@ public class BlobStorageService(
     /// it must outlive this; see UserDelegationKeyProvider.
     public static readonly TimeSpan SasLifetime = TimeSpan.FromHours(1);
 
+    public BlobContainerClient GetContainerClient(string account, string container) =>
+        CreateBlobServiceClient(account).GetBlobContainerClient(container);
+
     public async Task<string> GetETagAsync(
         BlobStorageLocation location,
         CancellationToken cancellationToken
@@ -65,8 +69,7 @@ public class BlobStorageService(
         CancellationToken cancellationToken
     )
     {
-        var container = CreateBlobServiceClient(prefix.StorageAccount)
-            .GetBlobContainerClient(prefix.BlobContainer);
+        var container = GetContainerClient(prefix.StorageAccount, prefix.BlobContainer);
         var blobs = container.GetBlobsAsync(
             BlobTraits.None,
             BlobStates.None,
@@ -140,9 +143,7 @@ public class BlobStorageService(
                 $"BlobStorageLocation.BlobName is empty for storage account '{location.StorageAccount}/{location.BlobContainer}'."
             );
 
-        var serviceClient = CreateBlobServiceClient(location.StorageAccount);
-        return serviceClient
-            .GetBlobContainerClient(location.BlobContainer)
+        return GetContainerClient(location.StorageAccount, location.BlobContainer)
             .GetBlobClient(location.BlobName);
     }
 

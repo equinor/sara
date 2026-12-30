@@ -12,6 +12,11 @@ namespace Api.Test.Mocks;
 
 public class BlobStorageServiceMock : IBlobStorageService
 {
+    public Azure.Storage.Blobs.BlobContainerClient GetContainerClient(
+        string account,
+        string container
+    ) => throw new NotSupportedException();
+
     public bool BlobExists { get; set; } = true;
     public string BlobContent { get; set; } = "";
     public bool DownloadNotFound { get; set; }

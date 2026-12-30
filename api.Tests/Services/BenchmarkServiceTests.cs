@@ -453,6 +453,11 @@ public class BenchmarkServiceTests
 
     private sealed class InMemoryBlobStorage : IBlobStorageService
     {
+        public Azure.Storage.Blobs.BlobContainerClient GetContainerClient(
+            string account,
+            string container
+        ) => throw new NotSupportedException();
+
         private readonly Dictionary<string, byte[]> _blobs = new(StringComparer.Ordinal);
 
         public Task<string> GetETagAsync(

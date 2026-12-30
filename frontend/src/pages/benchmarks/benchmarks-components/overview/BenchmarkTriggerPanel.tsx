@@ -2,7 +2,7 @@ import type { ChangeEvent } from "react";
 import { Button, TextField, Typography } from "@equinor/eds-core-react";
 import styled from "styled-components";
 import type { BenchmarkDataset } from "../../../../api/benchmarkClient";
-import { supportsLabelling, useDatasetVersion } from "../../../../api/datasetClient";
+import { supportsLabelling, type useDatasetVersion } from "../../../../api/datasetClient";
 import { DatasetStatus } from "../../../datasets/DatasetStatus";
 import DashboardPanel from "../../../../components/DashboardPanel";
 import { ErrorText, FilterBar, FilterSelect } from "../../../../components/Styles";
@@ -15,6 +15,7 @@ const SubmitButton = styled(Button)`
 
 interface BenchmarkTriggerPanelProps {
   dataset?: BenchmarkDataset;
+  metadata: ReturnType<typeof useDatasetVersion>;
   version: string;
   split: string;
   device: string;
@@ -35,6 +36,7 @@ interface BenchmarkTriggerPanelProps {
 
 export default function BenchmarkTriggerPanel({
   dataset,
+  metadata,
   version,
   split,
   device,
@@ -59,7 +61,6 @@ export default function BenchmarkTriggerPanel({
     isParameterApplicable(param, method),
   );
   const coco = Boolean(dataset && supportsLabelling(dataset.format));
-  const metadata = useDatasetVersion(dataset?.id ?? "", coco ? version : "", split);
   const info = metadata.data;
   const incomplete = info?.status === "published" && info.reviewedImages !== info.totalImages;
   const ready = !coco || (info && !metadata.error && !incomplete && info.reviewedImages > 0);
@@ -106,13 +107,20 @@ export default function BenchmarkTriggerPanel({
           />
         )}
 
-        <TextField
-          id="benchmark-split"
-          label="Split"
-          value={split}
-          placeholder="val"
-          onChange={(e: ChangeEvent<HTMLInputElement>) => onSplitChange(e.target.value)}
-        />
+        {coco ? (
+          <FilterSelect id="benchmark-split" label="Split" value={split} disabled={!info}
+            onChange={(e) => onSplitChange(e.target.value)}>
+            {info?.splits.map(name => <option key={name}>{name}</option>)}
+          </FilterSelect>
+        ) : (
+          <TextField
+            id="benchmark-split"
+            label="Split"
+            value={split}
+            placeholder="val"
+            onChange={(e: ChangeEvent<HTMLInputElement>) => onSplitChange(e.target.value)}
+          />
+        )}
 
         <FilterSelect
           id="benchmark-device"

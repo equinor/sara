@@ -55,7 +55,7 @@ public class DatasetViewerService(
         );
     }
 
-    private async Task<string> ResolveContainerAsync(
+    internal async Task<string> ResolveContainerAsync(
         BenchmarkDefinition definition,
         CancellationToken ct
     )
@@ -64,6 +64,43 @@ public class DatasetViewerService(
         if (schema.Format is not (BenchmarkDatasetFormat.Coco or BenchmarkDatasetFormat.Kwcoco))
             throw new ArgumentException("Labelling supports COCO and kwCOCO datasets.");
         return definition.Container;
+    }
+
+    public async Task<object> GetSummaryAsync(
+        string datasetId,
+        string version,
+        CancellationToken ct
+    )
+    {
+        BenchmarkWorkflowMapper.ValidateSegment(version, nameof(version));
+        var container = await ResolveContainerAsync(options.Value.ResolveDefinition(datasetId), ct);
+        var manifest = await CocoManifest.LoadAsync(reader, container, version, ct);
+        var splits = new List<object>();
+        foreach (var name in manifest.Splits)
+        {
+            BenchmarkWorkflowMapper.ValidateSegment(name, nameof(name));
+            var index = await GetIndexAsync(new CocoSplit(container, version, name), ct);
+            var images = index.Images.Values;
+            splits.Add(
+                new
+                {
+                    name,
+                    images = index.Images.Count,
+                    annotations = index.AnnotationsByImage.Values.Sum(list => list.Count),
+                    reviewed = images.Count(image => image.LabelStatus == "reviewed"),
+                    inProgress = images.Count(image => image.LabelStatus == "in_progress"),
+                }
+            );
+        }
+        return new
+        {
+            manifest.Status,
+            manifest.Description,
+            manifest.ParentVersion,
+            manifest.CreatedAt,
+            manifest.CreatedBy,
+            splits,
+        };
     }
 
     public async Task<CocoSplit> ResolveSplitAsync(

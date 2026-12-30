@@ -10,15 +10,48 @@ namespace api.Controllers;
 [ApiController]
 [Authorize(Policy = InstallationAccess.AdminPolicy)]
 [Route("datasets/{datasetId}")]
-public class DatasetsController(DatasetViewerService viewer) : ControllerBase
+public class DatasetsController(DatasetViewerService viewer, DatasetDraftService drafts)
+    : ControllerBase
 {
+    [HttpGet("versions/{version}/summary")]
+    public Task<IActionResult> Summary(string datasetId, string version, CancellationToken ct) =>
+        ExecuteAsync(async () => Ok(await viewer.GetSummaryAsync(datasetId, version, ct)));
+
+    [HttpGet("sources/catalog")]
+    public Task<IActionResult> Catalog(
+        string datasetId,
+        [FromQuery] string? parentVersion,
+        CancellationToken ct
+    ) => ExecuteAsync(async () => Ok(await drafts.CatalogAsync(datasetId, parentVersion, ct)));
+
+    [HttpPost("versions")]
+    public Task<IActionResult> Create(
+        string datasetId,
+        [FromBody] CreateDatasetDraft request,
+        CancellationToken ct
+    ) =>
+        ExecuteAsync(async () =>
+        {
+            await drafts.CreateAsync(
+                datasetId,
+                request,
+                User.FindFirst("name")?.Value ?? User.Identity?.Name,
+                ct
+            );
+            return CreatedAtAction(
+                nameof(Version),
+                new { datasetId, version = request.Version },
+                new { request.Version }
+            );
+        });
+
     [HttpGet("versions/{version}")]
     public Task<IActionResult> Version(
         string datasetId,
         string version,
         [FromQuery] string? split,
         CancellationToken ct
-    ) => ReadAsync(async () => Ok(await viewer.GetVersionAsync(datasetId, version, split, ct)));
+    ) => ExecuteAsync(async () => Ok(await viewer.GetVersionAsync(datasetId, version, split, ct)));
 
     [HttpGet("versions/{version}/splits/{split}/images")]
     public Task<IActionResult> Images(
@@ -27,7 +60,7 @@ public class DatasetsController(DatasetViewerService viewer) : ControllerBase
         string split,
         CancellationToken ct
     ) =>
-        ReadAsync(async () =>
+        ExecuteAsync(async () =>
         {
             var source = await viewer.ResolveSplitAsync(datasetId, version, split, ct);
             var index = await viewer.GetIndexAsync(source, ct);
@@ -55,7 +88,7 @@ public class DatasetsController(DatasetViewerService viewer) : ControllerBase
         [FromQuery] int? videoId,
         CancellationToken ct
     ) =>
-        ReadAsync(async () =>
+        ExecuteAsync(async () =>
         {
             var source = await viewer.ResolveSplitAsync(datasetId, version, split, ct);
             var index = await viewer.GetIndexAsync(source, ct);
@@ -72,7 +105,7 @@ public class DatasetsController(DatasetViewerService viewer) : ControllerBase
         [FromQuery] string folder,
         [FromQuery] string? cursor,
         CancellationToken ct
-    ) => ReadAsync(async () => Ok(await viewer.ListSourcesAsync(datasetId, folder, cursor, ct)));
+    ) => ExecuteAsync(async () => Ok(await viewer.ListSourcesAsync(datasetId, folder, cursor, ct)));
 
     [HttpGet("sources/video")]
     public Task<IActionResult> Video(
@@ -80,7 +113,7 @@ public class DatasetsController(DatasetViewerService viewer) : ControllerBase
         [FromQuery] string fileName,
         CancellationToken ct
     ) =>
-        ReadAsync(async () =>
+        ExecuteAsync(async () =>
             Ok(new { url = await viewer.PreviewVideoAsync(datasetId, fileName, ct) })
         );
 
@@ -90,7 +123,7 @@ public class DatasetsController(DatasetViewerService viewer) : ControllerBase
         [FromQuery] string fileName,
         CancellationToken ct
     ) =>
-        ReadAsync(async () =>
+        ExecuteAsync(async () =>
         {
             var image = await viewer.ReadSourceImageAsync(datasetId, fileName, ct);
             return File(image.Content, image.ContentType);
@@ -104,19 +137,29 @@ public class DatasetsController(DatasetViewerService viewer) : ControllerBase
         [FromQuery] string fileName,
         CancellationToken ct
     ) =>
-        ReadAsync(async () =>
+        ExecuteAsync(async () =>
         {
             var source = await viewer.ResolveSplitAsync(datasetId, version, split, ct);
             var image = await viewer.GetImageAsync(source, fileName, ct);
             return File(image.Content, image.ContentType);
         });
 
-    private async Task<IActionResult> ReadAsync(Func<Task<IActionResult>> read)
+    private async Task<IActionResult> ExecuteAsync(Func<Task<IActionResult>> action)
     {
         Response.Headers.CacheControl = "private, no-store";
         try
         {
-            return await read();
+            return await action();
+        }
+        catch (DatasetConflictException ex)
+        {
+            return Conflict(ex.Message);
+        }
+        catch (RequestFailedException ex) when (ex.Status is 409 or 412)
+        {
+            return Conflict(
+                "The version already exists or the source changed. Refresh and try again."
+            );
         }
         catch (ArgumentException ex)
         {

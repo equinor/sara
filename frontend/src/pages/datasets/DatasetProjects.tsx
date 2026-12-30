@@ -6,7 +6,7 @@ import styled from "styled-components";
 import { useBenchmarkDatasets } from "../../api/benchmarkClient";
 import PageHeader from "../../components/PageHeader";
 import { ErrorText, Surface } from "../../components/Styles";
-import { benchmarkProjectPath } from "../benchmarks/benchmarks-components/benchmarkFormatting";
+import { datasetPath } from "../../api/datasetClient";
 import DatasetCard from "../benchmarks/benchmarks-components/projects/BenchmarkProjectCard";
 
 const CardsGrid = styled.div`
@@ -54,7 +54,7 @@ export default function DatasetProjects() {
               key={dataset.id}
               dataset={dataset}
               refreshToken={refreshToken}
-              onSelect={() => navigate(benchmarkProjectPath(dataset.id))}
+              onSelect={() => navigate(datasetPath(dataset.id))}
             />
           ))}
         </CardsGrid>
