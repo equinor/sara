@@ -55,6 +55,9 @@ public class DatasetViewerService(
         );
     }
 
+    internal Task<string> ResolveContainerAsync(string datasetId, CancellationToken ct) =>
+        ResolveContainerAsync(options.Value.ResolveDefinition(datasetId), ct);
+
     internal async Task<string> ResolveContainerAsync(
         BenchmarkDefinition definition,
         CancellationToken ct

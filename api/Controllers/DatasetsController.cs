@@ -10,9 +10,81 @@ namespace api.Controllers;
 [ApiController]
 [Authorize(Policy = InstallationAccess.AdminPolicy)]
 [Route("datasets/{datasetId}")]
-public class DatasetsController(DatasetViewerService viewer, DatasetDraftService drafts)
-    : ControllerBase
+public class DatasetsController(
+    DatasetViewerService viewer,
+    DatasetDraftService drafts,
+    MediaCatalogService media,
+    MediaThumbnails thumbnails,
+    LabellingWriter writer
+) : ControllerBase
 {
+    [HttpGet("versions/{version}/media")]
+    public Task<IActionResult> Media(
+        string datasetId,
+        string version,
+        [FromQuery] MediaQuery query,
+        CancellationToken ct
+    ) => ExecuteAsync(async () => Ok((await media.LoadAsync(datasetId, version, ct)).List(query)));
+
+    [HttpGet("versions/{version}/media/summary")]
+    public Task<IActionResult> MediaSummary(
+        string datasetId,
+        string version,
+        CancellationToken ct
+    ) => ExecuteAsync(async () => Ok((await media.LoadAsync(datasetId, version, ct)).Summary()));
+
+    [HttpGet("versions/{version}/splits/{split}/media/{imageId:int}")]
+    public Task<IActionResult> Detail(
+        string datasetId,
+        string version,
+        string split,
+        int imageId,
+        [FromQuery] MediaQuery query,
+        CancellationToken ct
+    ) =>
+        ExecuteAsync(async () =>
+            Ok((await media.LoadAsync(datasetId, version, ct)).Detail(query, split, imageId))
+        );
+
+    [HttpGet("versions/{version}/splits/{split}/thumbnail/{imageId:int}")]
+    public Task<IActionResult> Thumbnail(
+        string datasetId,
+        string version,
+        string split,
+        int imageId,
+        CancellationToken ct
+    ) =>
+        ExecuteAsync(async () =>
+            File(
+                await thumbnails.GetAsync(
+                    await viewer.ResolveSplitAsync(datasetId, version, split, ct),
+                    imageId,
+                    ct
+                ),
+                "image/jpeg"
+            )
+        );
+
+    [HttpPost("versions/{version}/splits/{split}/labelling")]
+    public Task<IActionResult> Labelling(
+        string datasetId,
+        string version,
+        string split,
+        [FromBody] LabellingChange change,
+        CancellationToken ct
+    ) =>
+        ExecuteAsync(async () =>
+        {
+            var source = await viewer.ResolveSplitAsync(datasetId, version, split, ct);
+            await writer.SaveAsync(
+                source,
+                change,
+                User.FindFirst("name")?.Value ?? User.Identity?.Name ?? "Unknown",
+                ct
+            );
+            return NoContent();
+        });
+
     [HttpGet("versions/{version}/summary")]
     public Task<IActionResult> Summary(string datasetId, string version, CancellationToken ct) =>
         ExecuteAsync(async () => Ok(await viewer.GetSummaryAsync(datasetId, version, ct)));
@@ -86,6 +158,7 @@ public class DatasetsController(DatasetViewerService viewer, DatasetDraftService
         string version,
         string split,
         [FromQuery] int? videoId,
+        [FromQuery] int? imageId,
         CancellationToken ct
     ) =>
         ExecuteAsync(async () =>
@@ -94,7 +167,9 @@ public class DatasetsController(DatasetViewerService viewer, DatasetDraftService
             var index = await viewer.GetIndexAsync(source, ct);
             return Ok(
                 index
-                    .Images.Values.Where(image => image.VideoId == videoId)
+                    .Images.Values.Where(image =>
+                        image.VideoId == videoId && (imageId == null || image.Id == imageId)
+                    )
                     .ToDictionary(image => image.Id, image => index.GetAnnotations(image.Id))
             );
         });
@@ -157,9 +232,7 @@ public class DatasetsController(DatasetViewerService viewer, DatasetDraftService
         }
         catch (RequestFailedException ex) when (ex.Status is 409 or 412)
         {
-            return Conflict(
-                "The version already exists or the source changed. Refresh and try again."
-            );
+            return Conflict("The dataset changed or is being updated. Refresh and try again.");
         }
         catch (ArgumentException ex)
         {

@@ -21,6 +21,10 @@ export interface DatasetImage {
   videoName?: string | null;
   frameIndex?: number | null;
   annotationCount: number;
+  path?: string;
+  revision?: string;
+  complete?: boolean;
+  negative?: boolean;
   labelStatus?: "reviewed" | "in_progress" | "unlabelled";
 }
 
@@ -61,15 +65,6 @@ export function useDatasetVersion(datasetId: string, version: string, split: str
   return { ...query, splitPath };
 }
 
-export function useSplitImages(path: string, revision: string) {
-  return useQuery({
-    queryKey: ["sara", "datasets", path, "images", revision],
-    queryFn: ({ signal }) => apiFetch<DatasetImage[]>(`${path}/images`, { signal }),
-    staleTime: Infinity,
-    gcTime: 30_000,
-  });
-}
-
 interface SourcePage {
   names: string[];
   continuationToken?: string;
@@ -99,16 +94,15 @@ export function useVideoPreview(path: string, fileName: string) {
   });
 }
 
-export function useAnnotations(path: string, revision: string, image?: DatasetImage) {
-  const videoId = image?.videoId;
-  const query = videoId == null ? "" : `?videoId=${videoId}`;
-  return useQuery({
-    queryKey: ["sara", "datasets", path, "annotations", revision, videoId],
+export function annotationOptions(path: string, revision: string, image: DatasetImage) {
+  const query = image.videoId == null ? `?imageId=${image.id}` : `?videoId=${image.videoId}`;
+  return queryOptions({
+    queryKey: ["sara", "datasets", path, "annotations", revision, query],
     queryFn: ({ signal }) =>
       apiFetch<Record<number, BenchmarkCocoAnnotation[]>>(`${path}/annotations${query}`, {
         signal,
       }),
-    enabled: image?.id != null,
+    enabled: image.id != null,
     staleTime: Infinity,
     gcTime: 30_000,
   });

@@ -6,12 +6,13 @@ import { tokens } from "@equinor/eds-tokens";
 import styled from "styled-components";
 import { imageOptions } from "../../api/datasetClient";
 import FrameCanvas from "./FrameCanvas";
-import type { Sequence } from "./sequences";
+import { frameStatus, type Sequence } from "./sequences";
 
 Icon.add({ chevron_left, chevron_right, pause, play, view_carousel });
 
 const Controls = styled.div`
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
   padding: 0.5rem 0.75rem;
@@ -90,6 +91,9 @@ export default function Timeline({
   togglePlayback,
 }: Props) {
   const { video, frames } = sequence;
+  const windowed = !video && sequence.total != null;
+  const unfinished = video ? frames.findIndex((f, i) => i > index && !f.complete) : -1;
+  const next = unfinished >= 0 ? unfinished : frames.findIndex((f, i) => i < index && !f.complete);
   const [filmstrip, setFilmstrip] = useState(false);
   const first = Math.max(0, Math.min(index - 3, frames.length - 7));
   const markers = useMemo(
@@ -105,13 +109,13 @@ export default function Timeline({
               fill={
                 frame.labelStatus === "reviewed"
                   ? tokens.colors.interactive.primary__resting.hex
-                  : frame.labelStatus === "in_progress"
+                  : frame.complete || frame.labelStatus === "in_progress"
                     ? tokens.colors.interactive.warning__resting.hex
                     : tokens.colors.ui.background__medium.hex
               }
             >
               <title>
-                {frame.labelStatus.replace("_", " ")} · {frame.annotationCount} objects
+                {frameStatus(frame)} · {frame.annotationCount} objects
               </title>
             </rect>
           ),
@@ -150,47 +154,62 @@ export default function Timeline({
         >
           <Icon name="chevron_right" />
         </Button>
-        <label>
-          {video ? "Frame" : "Image"}{" "}
-          <input
-            key={index}
-            type="number"
-            min={1}
-            max={frames.length}
-            defaultValue={index + 1}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-            }}
-            onBlur={(e) => {
-              const target = e.target.valueAsNumber;
-              if (Number.isInteger(target) && target >= 1 && target <= frames.length)
-                jump(target - 1);
-              else e.target.value = String(index + 1);
-            }}
-          />{" "}
-          / {frames.length}
-        </label>
+        {windowed ? (
+          <span>
+            Image {(sequence.offset ?? 0) + index + 1} / {sequence.total}
+          </span>
+        ) : (
+          <label>
+            {video ? "Frame" : "Image"}{" "}
+            <input
+              key={index}
+              type="number"
+              min={1}
+              max={frames.length}
+              defaultValue={index + 1}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+              onBlur={(e) => {
+                const target = e.target.valueAsNumber;
+                if (Number.isInteger(target) && target >= 1 && target <= frames.length)
+                  jump(target - 1);
+                else e.target.value = String(index + 1);
+              }}
+            />{" "}
+            / {frames.length}
+          </label>
+        )}
         <div>
-          <input
-            aria-label="Seek"
-            type="range"
-            min={0}
-            max={frames.length - 1}
-            value={index}
-            onChange={(e) => jump(e.target.valueAsNumber)}
-          />
-          <svg
-            width="100%"
-            height="4"
-            viewBox={`0 0 ${frames.length} 4`}
-            preserveAspectRatio="none"
-            role="img"
-            aria-label="Frame review status"
-          >
-            <title>Reviewed, in progress and unlabelled frames</title>
-            {markers}
-          </svg>
+          {!windowed && (
+            <>
+              <input
+                aria-label="Seek"
+                type="range"
+                min={0}
+                max={frames.length - 1}
+                value={index}
+                onChange={(e) => jump(e.target.valueAsNumber)}
+              />
+              <svg
+                width="100%"
+                height="4"
+                viewBox={`0 0 ${frames.length} 4`}
+                preserveAspectRatio="none"
+                role="img"
+                aria-label="Frame review status"
+              >
+                <title>Reviewed, in progress and unlabelled frames</title>
+                {markers}
+              </svg>
+            </>
+          )}
         </div>
+        {video && next >= 0 && (
+          <Button variant="ghost" onClick={() => jump(next)}>
+            Next unfinished frame
+          </Button>
+        )}
         {video ? (
           <select
             aria-label="Playback speed"
@@ -223,7 +242,7 @@ export default function Timeline({
               aria-current={first + i === index}
               onClick={() => jump(first + i)}
             >
-              <Thumbnail path={path} fileName={frame.fileName} />
+              <Thumbnail path={frame.path ?? path} fileName={frame.fileName} />
             </button>
           ))}
         </Filmstrip>
