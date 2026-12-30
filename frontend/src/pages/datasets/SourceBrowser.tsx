@@ -73,7 +73,7 @@ function isVideo(name: string) {
   return name.toLowerCase().endsWith(".mp4");
 }
 
-function VideoPreview({ path, fileName }: { path: string; fileName: string }) {
+export function VideoPreview({ path, fileName }: { path: string; fileName: string }) {
   const preview = useVideoPreview(path, fileName);
   const [failed, setFailed] = useState(false);
   return (

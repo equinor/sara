@@ -28,6 +28,7 @@ import CreateReferencePolygonMetadataPage from "./pages/reference-images/create"
 import ReferencePolygonMetadataDetailPage from "./pages/reference-images/detail";
 import DatasetProjects from "./pages/datasets/DatasetProjects";
 import DatasetProject from "./pages/datasets/DatasetProject";
+import ProjectOverview from "./pages/datasets/ProjectOverview";
 import LabellingPage from "./pages/datasets/LabellingPage";
 import BenchmarkProjectPage from "./pages/benchmarks/project";
 import BenchmarkDetailPage from "./pages/benchmarks/detail";
@@ -173,7 +174,7 @@ function App() {
 
               <Route path="/datasets" element={requireAdmin(tabbed(<DatasetProjects />))} />
               <Route path="/datasets/:datasetId" element={requireAdmin(tabbed(<DatasetProject />))}>
-                <Route index element={<Navigate replace to="benchmarks" />} />
+                <Route index element={<ProjectOverview />} />
                 <Route path="benchmarks" element={<BenchmarkProjectPage />} />
                 <Route path="labelling" element={<LabellingPage />} />
               </Route>

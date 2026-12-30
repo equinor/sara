@@ -35,7 +35,7 @@ public record CocoSplit(string Container, string Version, string Split)
         }
     }
 
-    private async Task<BenchmarkCocoIndex> ReadLabelsAsync(
+    internal async Task<BenchmarkCocoIndex> ReadLabelsAsync(
         Stream stream,
         CocoManifest manifest,
         CancellationToken ct

@@ -2,7 +2,7 @@ import { Button, Tabs, Typography } from "@equinor/eds-core-react";
 import { Navigate, Outlet, useMatch, useNavigate, useParams, useSearchParams } from "react-router";
 import styled from "styled-components";
 import { useBenchmarkDatasets } from "../../api/benchmarkClient";
-import { labellingPath, supportsLabelling } from "../../api/datasetClient";
+import { datasetPath, labellingPath, supportsLabelling } from "../../api/datasetClient";
 import { benchmarkProjectPath } from "../benchmarks/benchmarks-components/benchmarkFormatting";
 import { ErrorText } from "../../components/Styles";
 
@@ -18,6 +18,7 @@ export default function DatasetProject() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const labelling = Boolean(useMatch("/datasets/:datasetId/labelling"));
+  const overview = Boolean(useMatch("/datasets/:datasetId"));
   const catalog = useBenchmarkDatasets(30_000);
   const project = catalog.data?.find((item) => item.id === datasetId);
   if (!project)
@@ -27,6 +28,7 @@ export default function DatasetProject() {
       </ErrorText>
     );
   const canLabel = supportsLabelling(project.format);
+  if (overview) return <Outlet context={project} />;
   if (!canLabel && labelling) return <Navigate to={benchmarkProjectPath(datasetId)} replace />;
 
   function switchTab(index: string | number) {
@@ -44,8 +46,8 @@ export default function DatasetProject() {
   return (
     <>
       <Heading>
-        <Button variant="ghost" onClick={() => navigate("/datasets")}>
-          ← Datasets
+        <Button variant="ghost" onClick={() => navigate(datasetPath(datasetId))}>
+          ← Project overview
         </Button>
         <Typography variant="h4">{project.label}</Typography>
       </Heading>
